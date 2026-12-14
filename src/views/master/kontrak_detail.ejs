@@ -1,0 +1,70 @@
+<%- include('../partials/top') %>
+<% const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">'; const besok = new Date(); besok.setDate(besok.getDate() + 1); %>
+<div class="head">
+  <div><div class="crumb"><a href="/master/kontrak">Kontrak dedicated</a> / <%= k.pool_kode %></div>
+    <div class="inline"><h1 class="mono"><%= k.nomor %></h1><%- f.status(k.status) %></div>
+    <div class="muted"><%= k.pelanggan %> · <%= k.rute_kode %> · <%= f.tanggal(k.periode_mulai) %> – <%= f.tanggal(k.periode_akhir) %></div></div>
+  <div class="inline">
+    <% if (can('KONTRAK','ubah')) { %><a class="btn sec" href="/master/kontrak/<%= k.id %>/ubah">Ubah</a><% } %>
+    <% if (can('KONTRAK','setujui')) { %>
+      <% if (k.status === 'draf') { %><form method="post" action="/master/kontrak/<%= k.id %>/status"><%- hidden %><button class="btn sec" name="aksi" value="konfirmasi">Kirim ke pelanggan</button></form><% } %>
+      <% if (['draf','menunggu_konfirmasi'].includes(k.status)) { %><form method="post" action="/master/kontrak/<%= k.id %>/status"><%- hidden %><button class="btn pri" name="aksi" value="aktifkan">Aktifkan</button></form><% } %>
+      <% if (k.status === 'aktif') { %><form method="post" action="/master/kontrak/<%= k.id %>/status" data-confirm="Akhiri kontrak ini?"><%- hidden %><button class="btn dng" name="aksi" value="akhiri">Akhiri</button></form><% } %>
+    <% } %>
+  </div>
+</div>
+<div class="kpis">
+  <div class="kpi"><span class="l">Tarif per rit</span><span class="v" style="font-size:18px"><%= f.rupiah(k.tarif_rit) %></span></div>
+  <div class="kpi"><span class="l">Tarif per drop</span><span class="v" style="font-size:18px"><%= f.rupiah(k.tarif_drop) %></span><span class="s">Tambahan <%= f.rupiah(k.tarif_drop_tambahan) %></span></div>
+  <div class="kpi"><span class="l">Minimum</span><span class="v" style="font-size:18px"><%= k.min_drop_per_rit %> drop/rit</span><span class="s">SLA <%= f.persen(k.sla_ontime, 0) %></span></div>
+  <div class="kpi"><span class="l">Unit · pengemudi tetap</span><span class="v" style="font-size:16px"><%= k.no_polisi || '—' %></span><span class="s"><%= k.pengemudi || '—' %></span></div>
+</div>
+<div class="row">
+  <div class="col2">
+    <section class="card pad stack"><h2>Rekap bulan berjalan</h2>
+      <div class="grid3">
+        <div class="kv"><span>Rit terlaksana</span><span class="mono"><%= recap.rit %></span></div>
+        <div class="kv"><span>Drop</span><span class="mono"><%= recap.drops %></span></div>
+        <div class="kv"><span>Drop tambahan</span><span class="mono"><%= recap.tambahan %></span></div>
+        <div class="kv"><span>On-time vs SLA</span><span class="chip <%= recap.ontime === null ? 'mute' : recap.ontime >= k.sla_ontime ? 'ok' : 'bad' %>"><%= f.persen(recap.ontime) %></span></div>
+        <div class="kv"><span>Estimasi tagihan</span><span class="mono"><b><%= f.rupiah(recap.nilai) %></b></span></div>
+      </div>
+      <span class="hint">Estimasi = rit × tarif rit + drop standar × tarif drop + drop tambahan × tarif tambahan. Potongan SLA dihitung saat rekonsiliasi.</span>
+    </section>
+    <section class="card"><div class="ch"><h2>Order terakhir</h2></div>
+      <div class="tw"><table><thead><tr><th>Order</th><th>Muat</th><th class="r">Drop</th><th>Status</th></tr></thead><tbody>
+      <% if (!orders.length) { %><tr><td colspan="4" class="empty">Belum ada.</td></tr><% } %>
+      <% orders.forEach(function (o) { %><tr><td><a class="mono" href="/order/<%= o.id %>"><%= o.no_order %></a></td><td><%= f.tglPendek(o.jadwal_muat) %> <%= f.jam(o.jadwal_muat) %></td><td class="r mono"><%= o.drops %></td><td><%- f.status(o.status) %></td></tr><% }) %>
+      </tbody></table></div>
+    </section>
+  </div>
+  <div class="col">
+    <section class="card pad stack"><h2>Jadwal</h2>
+      <% if (!jadwal.length) { %><div class="muted">Belum ada jadwal.</div><% } %>
+      <% jadwal.forEach(function (j) { %><div class="kv"><span><%= HARI[j.hari] %></span><span class="mono"><%= f.jam(j.jam_muat) %> · <%= j.jumlah_rit %> rit</span></div><% }) %>
+    </section>
+    <section class="card pad stack">
+      <div class="inline" style="justify-content:space-between"><h2>Drop point standar</h2><% if (can('KONTRAK','ubah')) { %><a class="small" href="/master/kontrak/<%= k.id %>/ubah#drop">Tambah / ubah</a><% } %></div>
+      <% if (!drops.length) { %><div class="note warn"><span>Belum ada drop point standar. Kontrak tidak bisa diaktifkan dan order otomatis memakai zona rute.</span></div><% } %>
+      <ol class="kd-list">
+      <% drops.forEach(function (d) { %>
+        <li>
+          <div class="inline" style="justify-content:space-between;gap:8px"><b><%= d.urutan %>. <%= d.nama_penerima %></b><span class="mono small nowrap"><%= f.jam(d.jendela_mulai) %>–<%= f.jam(d.jendela_selesai) %></span></div>
+          <span class="sub"><%= d.alamat %></span>
+          <span class="sub"><%= d.pic_penerima || 'PIC belum diisi' %> · <%= d.koli %> koli<%= Number(d.berat_kg) ? ' · ' + f.angka(d.berat_kg) + ' kg' : '' %></span>
+          <span class="sub"><% if (d.zona) { %>Zona <%= d.zona.nama_zona %> · <%= f.angka(d.zona.jarak_dari_pool_km, 1) %> km dari pool<% } else if (d.lat === null) { %><span class="txt-warn">Lokasi belum diisi</span><% } else { %><span class="txt-warn">Di luar zona tarif</span><% } %></span>
+        </li>
+      <% }) %>
+      </ol>
+    </section>
+    <% if (k.status === 'aktif' && can('ORDER','buat')) { %>
+    <form class="card pad stack" method="post" action="/master/kontrak/<%= k.id %>/generate"><%- hidden %>
+      <h2>Buat order sekarang</h2>
+      <label>Tanggal muat<input type="date" name="tanggal" value="<%= f.isoDate(besok) %>"></label>
+      <span class="hint">Biasanya berjalan otomatis setiap hari pukul 10:00 untuk H+1. Tanggal yang sudah punya order dilewati.</span>
+      <div><button class="btn sec">Buat order dedicated</button></div>
+    </form>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

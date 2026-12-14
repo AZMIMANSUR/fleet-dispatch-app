@@ -1,0 +1,31 @@
+<%- include('../partials/top') %>
+<div class="head">
+  <div><div class="crumb">Data master</div><div class="inline"><h1><%= e.title %></h1><span class="chip mute"><%= rows.length %></span></div></div>
+  <% if (can(e.modul, 'buat') && !(key === 'pool' && user.lingkup !== 'semua')) { %><a class="btn pri" href="/master/<%= key %>/baru">Tambah <%= e.single %></a><% } %>
+</div>
+<section class="card" style="padding-top:14px">
+  <form class="filters" method="get"><label>Cari<input type="search" name="q" value="<%= q || '' %>" placeholder="<%= e.search.join(', ').replace(/_/g, ' ') %>"></label><button class="btn sec">Cari</button></form>
+  <div class="tw"><table>
+    <thead><tr><% e.list.forEach(function (c) { %><th class="<%= ['r','rp'].includes(c[2]) ? 'r' : '' %>"><%= c[1] %></th><% }) %></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="<%= e.list.length %>" class="empty">Belum ada data.</td></tr><% } %>
+    <% rows.forEach(function (r) { %>
+      <tr class="click" data-href="/master/<%= key %>/<%= r.id %>">
+      <% e.list.forEach(function (c, i) { const v = r[c[0]]; %>
+        <td class="<%= c[2] === 'mono' ? 'mono' : '' %> <%= ['r','rp'].includes(c[2]) ? 'r mono' : '' %>">
+          <% if (c[2] === 'foto') { %><% if (v) { %><img class="list-thumb" src="/master/<%= key %>/<%= r.id %>/foto/<%= v %>" alt="" loading="lazy"><% } else { %><span class="list-thumb none" title="Belum ada foto"></span><% } %>
+          <% } else if (i === 0 || (i === 1 && e.list[0][2] === 'foto')) { %><a href="/master/<%= key %>/<%= r.id %>"><b><%= v %></b></a>
+          <% } else if (c[2] === 'status') { %><%- f.status(v) %>
+          <% } else if (c[2] === 'date') { %><span class="<%= v && v < f.isoDate(new Date()) ? 'chip bad' : '' %>"><%= f.tanggal(v) %></span>
+          <% } else if (c[2] === 'rp') { %><%= f.rupiah(v) %>
+          <% } else if (c[2] === 'r') { %><%= f.angka(v) %>
+          <% } else if (c[2] === 'b') { %><b><%= v %></b>
+          <% } else { %><%= v === null || v === undefined ? '—' : v %><% } %>
+        </td>
+      <% }) %>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

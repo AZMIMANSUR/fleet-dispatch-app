@@ -1,0 +1,60 @@
+<%- include('partials/top') %>
+<div class="head">
+  <div><div class="crumb">Operasional</div><h1>Evaluasi KPI</h1><div class="muted"><%= f.tanggal(from) %> – <%= f.tanggal(to) %></div></div>
+  <form class="inline" method="get"><label>Dari<input type="date" name="dari" value="<%= from %>"></label><label>Sampai<input type="date" name="sampai" value="<%= to %>"></label><button class="btn sec" style="align-self:flex-end">Terapkan</button></form>
+</div>
+<% function card(label, val, target, sub, lowerBetter) {
+     const ok = val === null ? null : (lowerBetter ? val <= target : val >= target); %>
+  <div class="kpi"><span class="l"><%= label %></span><span class="v"><%= val === null ? '—' : f.persen(val) %></span>
+    <span class="s">Target <%= target %>% · <% if (ok !== null) { %><span class="chip <%= ok ? 'ok' : 'bad' %>"><%= ok ? 'Tercapai' : 'Di bawah target' %></span><% } %></span><span class="s"><%= sub %></span></div>
+<% } %>
+<div class="kpis">
+  <% card('On-time delivery', k.ontime.persen, TARGET.ontime, k.ontime.tepat + '/' + k.ontime.total + ' drop tiba dalam jendela') %>
+  <% card('Utilisasi armada', k.utilisasi.persen, TARGET.utilisasi, 'Unit-hari jalan ÷ unit-hari siap') %>
+  <% card('Availability', k.availability.persen, TARGET.availability, k.availability.siap + '/' + k.availability.total + ' unit tidak servis/diblokir') %>
+  <% card('Load factor', k.loadFactor, TARGET.loadFactor, 'Rata-rata berat muatan ÷ kapasitas') %>
+  <% card('Delivery in full on time', k.difot.persen, TARGET.difot, 'Koli lengkap dan tepat waktu') %>
+  <% card('POD kembali ≤ 3 hari', k.pod.persen, TARGET.pod, k.pod.ok + '/' + k.pod.total + ' SA fisik') %>
+  <div class="kpi"><span class="l">Biaya uang jalan per km</span><span class="v" style="font-size:20px"><%= k.biayaPerKm === null ? '—' : f.rupiah(k.biayaPerKm) %></span><span class="s"><%= f.angka(k.km) %> km trip ditutup</span></div>
+</div>
+<div class="row">
+  <section class="card pad col2" aria-label="Tren on-time">
+    <h2>Tren on-time harian</h2>
+    <% if (!trend.length) { %><div class="muted">Belum ada data.</div><% } else {
+         const W = 760, H = 200, pad = 28, bw = (W - pad * 2) / trend.length; %>
+    <svg viewBox="0 0 <%= W %> <%= H + 30 %>" width="100%" role="img" aria-label="Persentase on-time per hari">
+      <% [100, 95, 90, 80].forEach(function (y) { const yy = H - (y - 70) / 30 * (H - 10); %>
+        <line x1="<%= pad %>" x2="<%= W - pad %>" y1="<%= yy %>" y2="<%= yy %>" stroke="<%= y === 95 ? '#0F5E4C' : '#E6E9E5' %>" stroke-dasharray="<%= y === 95 ? '4 4' : '' %>"/>
+        <text x="0" y="<%= yy + 4 %>" font-size="10" fill="#5A6660"><%= y %>%</text>
+      <% }) %>
+      <% trend.forEach(function (t, i) { const v = t.total ? 100 * t.tepat / t.total : 0; const yy = H - (Math.max(v, 70) - 70) / 30 * (H - 10); %>
+        <rect x="<%= pad + i * bw + 2 %>" y="<%= yy %>" width="<%= Math.max(2, bw - 4) %>" height="<%= H - yy %>" rx="2" fill="<%= v >= 95 ? '#0F5E4C' : v >= 85 ? '#D9822B' : '#B42318' %>"><title><%= f.tanggal(t.tanggal) %>: <%= f.persen(v) %> (<%= t.tepat %>/<%= t.total %>)</title></rect>
+        <% if (i % Math.ceil(trend.length / 10) === 0) { %><text x="<%= pad + i * bw %>" y="<%= H + 16 %>" font-size="10" fill="#5A6660"><%= f.tanggal(t.tanggal).slice(0, 6) %></text><% } %>
+      <% }) %>
+    </svg>
+    <div class="small muted">Garis putus = target 95%. Sumbu dimulai dari 70%.</div>
+    <% } %>
+  </section>
+  <div class="col">
+    <section class="card pad stack"><h2>Zona paling sering terlambat</h2>
+      <% if (!k.lateZones.length) { %><div class="muted">Tidak ada keterlambatan.</div><% } %>
+      <% k.lateZones.forEach(function (z) { %><div class="kv"><span><%= z.nama_zona || 'Di luar zona' %></span><span class="mono"><%= z.n %> drop</span></div><% }) %>
+    </section>
+    <section class="card pad stack"><h2>Exception per jenis</h2>
+      <% if (!k.exceptions.length) { %><div class="muted">Tidak ada exception.</div><% } %>
+      <% k.exceptions.forEach(function (e) { %><div class="kv"><span><%= e.jenis.replace(/_/g, ' ') %></span><span class="mono"><%= e.n %></span></div><% }) %>
+    </section>
+  </div>
+</div>
+<section class="card">
+  <div class="ch"><h2>Kinerja pengemudi</h2><span class="small muted">Diurutkan dari on-time terendah</span></div>
+  <div class="tw"><table>
+    <thead><tr><th>Pengemudi</th><th class="r">Trip</th><th class="r">Drop</th><th class="r">On-time</th><th class="r">Exception</th></tr></thead>
+    <tbody>
+    <% drivers.forEach(function (d) { const v = d.drop ? 100 * d.tepat / d.drop : null; %>
+      <tr><td><%= d.nama %></td><td class="r mono"><%= d.trip %></td><td class="r mono"><%= d.drop %></td><td class="r"><span class="chip <%= v >= 95 ? 'ok' : v >= 85 ? 'warn' : 'bad' %>"><%= f.persen(v) %></span></td><td class="r mono"><%= d.exc %></td></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('partials/bottom') %>

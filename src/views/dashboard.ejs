@@ -1,0 +1,157 @@
+<%- include('partials/top') %>
+<%
+  const ICON = {
+    order: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+    exc: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.5"/>',
+    tagih: '<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/>',
+    piutang: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    dok: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>',
+    sim: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2.2"/><path d="M14 10h4M14 14h3"/>',
+    servis: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>'
+  };
+  const icon = function (k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>'; };
+  const singkat = function (n) { n = Number(n) || 0; if (n >= 1e9) return 'Rp ' + f.angka(n / 1e9, 2) + ' M'; if (n >= 1e6) return 'Rp ' + f.angka(n / 1e6, 1) + ' jt'; return f.rupiah(n); };
+  const tren = function (v, satuan, kebalikan) { if (v === null || v === undefined || !isFinite(v)) return ''; const naik = v >= 0; if (satuan === '%' && Math.abs(v) > 300) return '<span class="delta ' + (naik ? 'up' : 'down') + '">' + (naik ? '▲ >300%' : '▼ >300%') + '</span>'; const baik = kebalikan ? !naik : naik; return '<span class="delta ' + (Math.abs(v) < 0.05 ? 'flat' : baik ? 'up' : 'down') + '">' + (naik ? '▲' : '▼') + ' ' + f.angka(Math.abs(v), 1) + satuan + '</span>'; };
+  const ot = k.ontime.persen, ut = k.utilisasi.persen;
+  const otTone = ot === null ? 'mute' : ot >= 95 ? 'ok' : ot >= 85 ? 'warn' : 'bad';
+  const fleetTot = fleet.reduce(function (s, x) { return s + x.n; }, 0);
+  const FLEET = { siap: ['Siap', 'c-ok'], jalan: ['Jalan', 'c-info'], servis: ['Servis', 'c-warn'], diblokir: ['Diblokir dokumen', 'c-bad'] };
+  const periodeLabel = p === 'hari' ? 'Hari ini' : p === 'minggu' ? '7 hari terakhir' : '30 hari terakhir';
+%>
+<div class="head dash-head">
+  <div>
+    <div class="crumb"><%= f.tanggal(to) %><%= from !== to ? ' · sejak ' + f.tanggal(from) : '' %></div>
+    <h1><%= sapa %>, <%= user.nama.split(' ')[0] %></h1>
+    <div class="muted">Dashboard operasional · <%= perPool.length %> pool dalam lingkup Anda</div>
+  </div>
+  <nav class="seg" aria-label="Periode">
+    <a href="?periode=hari" class="<%= p === 'hari' ? 'on' : '' %>">Hari ini</a>
+    <a href="?periode=minggu" class="<%= p === 'minggu' ? 'on' : '' %>">7 hari</a>
+    <a href="?periode=bulan" class="<%= p === 'bulan' ? 'on' : '' %>">30 hari</a>
+  </nav>
+</div>
+
+<!-- Sorotan: pendapatan, on-time, utilisasi -->
+<section class="dash-hero" aria-label="Sorotan <%= periodeLabel.toLowerCase() %>">
+  <div class="hero-main">
+    <span class="hero-l">Pendapatan · <%= periodeLabel.toLowerCase() %></span>
+    <span class="hero-v mono"><%= f.rupiah(pend.n) %></span>
+    <span class="hero-s"><%- tren(cmp.pend, '%') %> dibanding <%= cmp.label %> · estimasi trip berjalan &amp; selesai</span>
+    <div class="hero-spark"><%- charts.sparkline(days.map(function (d) { return d.pend; }), { w: 420, h: 56, cls: 'spark light', label: 'Pendapatan ' + nHari + ' hari terakhir' }) %><span class="hero-cap"><%= nHari %> hari terakhir</span></div>
+  </div>
+  <div class="hero-gauge">
+    <div class="gauge"><%- charts.ring(ot, { size: 86, stroke: 9, target: 95, tone: otTone }) %><span class="g-v mono"><%= ot === null ? '—' : f.angka(ot, 0) + '%' %></span></div>
+    <div><span class="hero-l">On-time</span><span class="hero-n"><%= k.ontime.tepat %>/<%= k.ontime.total %> drop · target 95%</span><span class="hero-n"><%- tren(cmp.ontime, ' poin') %></span></div>
+  </div>
+  <div class="hero-gauge">
+    <div class="gauge"><%- charts.ring(ut, { size: 86, stroke: 9, tone: 'info' }) %><span class="g-v mono"><%= ut === null ? '—' : f.angka(ut, 0) + '%' %></span></div>
+    <div><span class="hero-l">Utilisasi armada</span><span class="hero-n"><%= k.utilisasi.jalan %> unit-hari jalan dari <%= k.utilisasi.siap %> siap</span></div>
+  </div>
+</section>
+
+<!-- Kartu ringkas -->
+<div class="dash-cards">
+  <a class="dcard" href="/order">
+    <span class="dc-ic t-info"><%- icon('order') %></span>
+    <span class="dc-l">Order masuk</span><span class="dc-v mono"><%= order.masuk %></span>
+    <span class="dc-s"><% if (openOrders.validasi) { %><b class="txt-warn"><%= openOrders.validasi %> perlu validasi</b><% } %><span><%= openOrders.belum_trip %> belum masuk trip</span></span>
+  </a>
+  <a class="dcard" href="/monitoring?f=exception">
+    <span class="dc-ic <%= exc.n ? 't-bad' : 't-ok' %>"><%- icon('exc') %></span>
+    <span class="dc-l">Exception terbuka</span><span class="dc-v mono"><%= exc.n %></span>
+    <span class="dc-s"><% if (!excLv.length) { %>Semua trip aman<% } else { excLv.forEach(function (x, i) { %><span class="lv lv<%= x.level %>">Level <%= x.level %>: <%= x.n %></span><% }) } %></span>
+  </a>
+  <a class="dcard" href="/billing">
+    <span class="dc-ic t-ok"><%- icon('tagih') %></span>
+    <span class="dc-l">SA siap ditagih</span><span class="dc-v mono"><%= f.angka(sa.siap_tagih) %></span>
+    <span class="dc-s"><%= sa.belum_kembali %> SA fisik belum kembali</span>
+  </a>
+  <a class="dcard" href="/billing/invoice">
+    <span class="dc-ic <%= piutang.n ? 't-bad' : 't-ok' %>"><%- icon('piutang') %></span>
+    <span class="dc-l">Piutang lewat jatuh tempo</span><span class="dc-v mono"><%= singkat(piutang.s) %></span>
+    <span class="dc-s"><%= piutang.n ? piutang.n + ' invoice perlu ditagih' : 'Tidak ada yang lewat jatuh tempo' %></span>
+  </a>
+</div>
+
+<!-- Alur trip -->
+<section class="card dash-flow" aria-label="Alur trip saat ini">
+  <div class="ch"><h2>Alur pekerjaan saat ini</h2><span class="small muted">Klik tahap untuk langsung menangani</span></div>
+  <ol class="flow">
+    <% [
+      ['Perlu validasi', flow.validasi, '/order', true],
+      ['Siap direncanakan', flow.siap_rencana, '/perencanaan', false],
+      ['Perlu alokasi', flow.alokasi, '/alokasi', true],
+      ['Siap dispatch', flow.dispatch, '/dispatch', true],
+      ['Sedang jalan', flow.jalan, '/monitoring', false],
+      ['Perlu ditutup', flow.tutup, '/tutup-trip', true],
+      ['Selesai hari ini', flow.selesai, '/tutup-trip', false]
+    ].forEach(function (s, i, all) { const tone = s[1] === 0 ? 'zero' : s[3] ? 'act' : (i === all.length - 1 ? 'done' : 'run'); %>
+      <li class="fl <%= tone %>"><a href="<%= s[2] %>"><span class="fl-n mono"><%= s[1] %></span><span class="fl-l"><%= s[0] %></span></a></li>
+    <% }) %>
+  </ol>
+</section>
+
+<div class="row">
+  <section class="card col2" aria-label="Tren trip dan on-time">
+    <div class="ch"><h2>Tren <%= nHari %> hari</h2>
+      <span class="legend"><span><i class="lg-bar"></i>Trip</span><span><i class="lg-line"></i>On-time</span><span><i class="lg-target"></i>Target 95%</span></span></div>
+    <div class="chart-wrap"><%- charts.combo(days, { w: 720, h: 230 }) %></div>
+  </section>
+  <section class="card pad stack col" aria-label="Status armada">
+    <div class="inline" style="justify-content:space-between"><h2>Status armada</h2><span class="small muted">saat ini</span></div>
+    <div class="fleet">
+      <%- charts.donut(fleet.map(function (x) { return { n: x.n, cls: (FLEET[x.status] || ['', 'c-mute'])[1], label: (FLEET[x.status] || [x.status])[0] }; }), { size: 140, stroke: 20, center: String(fleetTot), sub: 'unit' }) %>
+      <ul class="fleet-lg">
+        <% ['siap', 'jalan', 'servis', 'diblokir'].forEach(function (st) { const row = fleet.find(function (x) { return x.status === st; }); const n = row ? row.n : 0; %>
+          <li><i class="<%= FLEET[st][1] %>"></i><span><%= FLEET[st][0] %></span><b class="mono"><%= n %></b><span class="pct"><%= fleetTot ? Math.round(100 * n / fleetTot) : 0 %>%</span></li>
+        <% }) %>
+      </ul>
+    </div>
+    <div class="kasbon"><span>Kasbon uang jalan terbuka</span><b class="mono"><%= kasbon.n %> trip · <%= f.rupiah(kasbon.s) %></b></div>
+  </section>
+</div>
+
+<div class="row">
+  <section class="card col2" aria-label="Kinerja per pool">
+    <div class="ch"><h2>Kinerja per pool</h2><span class="small muted"><%= periodeLabel %> · utilisasi = unit-hari jalan ÷ unit-hari siap</span></div>
+    <% if (!aktif.length) { %><div class="pad muted">Belum ada aktivitas di periode ini.</div><% } else { %>
+    <div class="tw"><table class="pool-tbl">
+      <thead><tr><th>Pool</th><th class="r">Order</th><th class="r">Trip</th><th>On-time</th><th>Utilisasi</th><th class="r">Exc.</th><th>Pendapatan</th></tr></thead>
+      <tbody>
+      <% aktif.forEach(function (r) { %>
+        <tr><td><b><%= r.kode %></b> · <%= r.nama %><span class="sub"><%= r.branch %></span></td>
+          <td class="r mono"><%= r.order_n %></td><td class="r mono"><%= r.trip_n %></td>
+          <td><%- r.ontime === null ? '<span class="muted">—</span>' : '<span class="chip ' + (r.ontime >= 95 ? 'ok' : r.ontime >= 85 ? 'warn' : 'bad') + '">' + f.persen(r.ontime) + '</span>' %></td>
+          <td><% if (r.util === null) { %><span class="muted">—</span><% } else { %><span class="mbar"><i style="width:<%= Math.min(100, r.util).toFixed(1) %>%"></i></span><span class="mono small"><%= f.persen(r.util) %></span><% } %></td>
+          <td class="r mono <%= r.exc_n ? 'txt-bad' : '' %>"><%= r.exc_n %></td>
+          <td><span class="mbar pend"><i style="width:<%= (100 * Number(r.pend) / maxPend).toFixed(1) %>%"></i></span><span class="mono small"><%= singkat(r.pend) %></span></td></tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+    <% } %>
+    <% if (sepi.length) { %>
+    <details class="pool-sepi">
+      <summary><%= sepi.length %> pool tanpa aktivitas di periode ini</summary>
+      <div class="sepi-list"><% sepi.forEach(function (r) { %><span title="<%= r.nama %> · <%= r.branch %>"><b><%= r.kode %></b> <%= r.nama.replace(/^Pool /, '') %></span><% }) %></div>
+    </details>
+    <% } %>
+  </section>
+
+  <section class="card pad stack col" aria-label="Perlu perhatian">
+    <div class="inline" style="justify-content:space-between"><h2>Perlu perhatian</h2><span class="small muted"><%= alerts.length + serviceDue.length %> item</span></div>
+    <% if (!alerts.length && !serviceDue.length) { %><div class="empty-ok">Semua dokumen, SIM, dan jadwal servis aman.</div><% } %>
+    <ul class="attn">
+      <% alerts.forEach(function (a) { const lewat = a.tgl < f.isoDate(new Date()); const sim = a.jenis.indexOf('SIM') === 0; %>
+        <li class="<%= lewat ? 'bad' : 'warn' %>"><span class="at-ic"><%- icon(sim ? 'sim' : 'dok') %></span>
+          <span class="at-t"><a href="<%= a.link %>"><%= a.objek %></a><span class="sub"><%= a.jenis %></span></span>
+          <span class="chip <%= lewat ? 'bad' : 'warn' %>"><%= lewat ? 'Lewat ' : 's.d. ' %><%= f.tanggal(a.tgl) %></span></li>
+      <% }) %>
+      <% serviceDue.forEach(function (s) { %>
+        <li class="warn"><span class="at-ic"><%- icon('servis') %></span>
+          <span class="at-t"><a href="/servis"><%= s.no_polisi %></a><span class="sub">Servis berkala di <%= f.angka(s.batas) %> km</span></span>
+          <span class="chip warn">sisa <%= f.angka(s.batas - s.odometer) %> km</span></li>
+      <% }) %>
+    </ul>
+  </section>
+</div>
+<%- include('partials/bottom') %>

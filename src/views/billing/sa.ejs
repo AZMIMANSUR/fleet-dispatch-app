@@ -1,0 +1,19 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb">Billing</div><h1>SA fisik belum kembali</h1><div class="muted">Centang SA bertanda tangan yang sudah diterima kantor. Pelanggan tertentu hanya mau ditagih dengan SA fisik.</div></div></div>
+<%- include('_tabs') %>
+<form class="card" method="post" action="/billing/sa/kembali">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="ch"><h2><%= rows.length %> SA</h2><% if (can('REKONSILIASI','ubah')) { %><button class="btn pri">Tandai sudah kembali hari ini</button><% } %></div>
+  <div class="tw"><table>
+    <thead><tr><th><input type="checkbox" data-checkall="sa" aria-label="Pilih semua"></th><th>SA</th><th>Tanggal trip</th><th>Pelanggan · penerima</th><th>PO</th><th>Status</th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="6" class="empty">Semua SA fisik sudah kembali.</td></tr><% } %>
+    <% rows.forEach(function (s) { const umur = Math.floor((Date.now() - f.toDate(s.tanggal).getTime()) / 86400000); %>
+      <tr><td><input type="checkbox" name="sa" value="<%= s.id %>"></td><td class="mono"><b><%= s.no_sa %></b><span class="sub"><%= s.no_trip %></span></td>
+        <td class="nowrap"><%= f.tanggal(s.tanggal) %> <span class="chip <%= umur > 3 ? 'bad' : 'mute' %>"><%= umur %> hari</span></td>
+        <td><%= s.pelanggan %><span class="sub"><%= s.nama_penerima %></span></td><td class="mono"><%= s.no_po || '—' %></td><td><%- f.status(s.status) %></td></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</form>
+<%- include('../partials/bottom') %>

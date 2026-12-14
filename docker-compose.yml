@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fleet
+      POSTGRES_PASSWORD: fleet
+      POSTGRES_DB: fleet
+      TZ: Asia/Jakarta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleet"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://fleet:fleet@db:5432/fleet
+      # GANTI untuk produksi: string acak >= 32 karakter
+      APP_SECRET: ${APP_SECRET:-contoh-hanya-untuk-demo-ganti-string-acak-48-karakter}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      NODE_ENV: ${NODE_ENV:-development}
+      # WhatsApp: log (simulasi) atau http. Untuk WA Listener bawaan isi WA_DRIVER=http di file .env
+      WA_DRIVER: ${WA_DRIVER:-log}
+      WA_API_URL: ${WA_API_URL:-http://wa-listener:3200/send}
+      WA_STATUS_URL: ${WA_STATUS_URL:-http://wa-listener:3200/api/status}
+      WA_API_TOKEN: ${WA_API_TOKEN:-}
+      WA_WEBHOOK_TOKEN: ${WA_WEBHOOK_TOKEN:-}
+      DEV_SHOW_OTP: ${DEV_SHOW_OTP:-1}
+      SEED_DEMO: ${SEED_DEMO:-1}
+      PPN_PERSEN: ${PPN_PERSEN:-11}
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-5}
+    volumes:
+      - bukti:/app/storage/bukti
+
+  # Penghubung WhatsApp (scan QR). Jalankan dengan: docker compose --profile wa up -d
+  wa-listener:
+    build: ./wa-listener
+    profiles: ["wa"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3200:3200"   # halaman QR hanya dari server ini; buka lewat SSH tunnel / VPN
+    environment:
+      API_TOKEN: ${WA_API_TOKEN:-}
+      WEBHOOK_URL: http://app:3000/webhook/whatsapp
+      WEBHOOK_TOKEN: ${WA_WEBHOOK_TOKEN:-}
+      ADMIN_USER: ${WA_ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${WA_ADMIN_PASSWORD:-}
+      WA_SIMULASI: ${WA_SIMULASI:-0}
+      TZ: Asia/Jakarta
+    volumes:
+      - wa-auth:/app/data
+
+volumes:
+  pgdata:
+  bukti:
+  wa-auth:

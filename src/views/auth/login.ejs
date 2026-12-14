@@ -1,0 +1,14 @@
+<%- include('_shell_top') %>
+<div class="stack" style="gap:6px">
+  <h2 style="font-size:22px">Masuk</h2>
+  <div class="muted">Gunakan email kantor yang terdaftar.</div>
+</div>
+<% if (error) { %><div class="note bad" role="alert"><%= error %></div><% } %>
+<form method="post" action="/login" class="stack" style="gap:16px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label>Email<input type="email" name="email" value="<%= email %>" autocomplete="username" required autofocus></label>
+  <label>Kata sandi<input type="password" name="password" autocomplete="current-password" required></label>
+  <button class="btn pri" type="submit" style="min-height:46px">Masuk</button>
+</form>
+<div class="small muted">Lupa kata sandi? Minta admin mengirim tautan reset dari menu Pengguna.</div>
+<%- include('_shell_bottom') %>

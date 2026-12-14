@@ -1,0 +1,20 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb">Billing</div><h1>Invoice</h1></div></div>
+<%- include('_tabs') %>
+<section class="card">
+  <div class="tw"><table>
+    <thead><tr><th>Invoice</th><th>Pelanggan</th><th>Tanggal</th><th class="r">Subtotal</th><th class="r">PPN</th><th class="r">Total</th><th>Jatuh tempo</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="9" class="empty">Belum ada invoice.</td></tr><% } %>
+    <% rows.forEach(function (i) { %>
+      <tr><td class="mono"><b><%= i.no_invoice %></b><span class="sub"><a href="/billing/<%= i.rekonsiliasi_id %>"><%= i.no_rek %></a></span></td><td><%= i.pelanggan %></td><td class="nowrap"><%= f.tanggal(i.tanggal) %></td>
+        <td class="r mono"><%= f.rupiah(i.subtotal) %></td><td class="r mono"><%= f.rupiah(i.pajak) %></td><td class="r mono"><b><%= f.rupiah(i.total) %></b></td>
+        <td class="nowrap"><%= f.tanggal(i.jatuh_tempo) %><%- i.lewat ? ' <span class="chip bad">Lewat</span>' : '' %></td><td><%- f.status(i.status) %></td>
+        <td class="nowrap"><% if (i.status !== 'lunas' && can('REKONSILIASI','ubah')) { %>
+          <form class="inl" method="post" action="/billing/invoice/<%= i.id %>/status"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sec sm" name="status" value="dibayar_sebagian">Sebagian</button><button class="btn pri sm" name="status" value="lunas">Lunas</button></form>
+        <% } %></td></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

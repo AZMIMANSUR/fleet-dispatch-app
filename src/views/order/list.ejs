@@ -1,0 +1,37 @@
+<%- include('../partials/top') %>
+<div class="head">
+  <div><div class="crumb">Operasional</div><h1>Order masuk</h1></div>
+  <% if (can('ORDER', 'buat')) { %><a class="btn pri" href="/order/baru">Order baru</a><% } %>
+</div>
+<div class="tabs">
+  <a href="/order" class="<%= !st ? 'on' : '' %>">Semua</a>
+  <% ['baru','menunggu_klarifikasi','dikonfirmasi','masuk_trip','terkirim','ditolak'].forEach(function (s) {
+       const c = counts.find(function (x) { return x.status === s; }); %>
+    <a href="/order?status=<%= s %>" class="<%= st === s ? 'on' : '' %>"><%= f.statusLabel(s) %> <span class="mono">(<%= c ? c.n : 0 %>)</span></a>
+  <% }) %>
+</div>
+<section class="card" style="padding-top:14px">
+  <form class="filters" method="get">
+    <% if (st) { %><input type="hidden" name="status" value="<%= st %>"><% } %>
+    <label>Cari<input type="search" name="q" value="<%= q || '' %>" placeholder="No. order, pelanggan, PO"></label>
+    <label>Tanggal muat<input type="date" name="tanggal" value="<%= tgl || '' %>"></label>
+    <button class="btn sec" type="submit">Terapkan</button>
+  </form>
+  <div class="tw"><table>
+    <thead><tr><th>Order</th><th>Pelanggan</th><th>Tipe</th><th>Muat</th><th class="r">Drop</th><th class="r">Koli</th><th class="r">Nilai drop</th><th>Status</th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="8" class="empty">Belum ada order.</td></tr><% } %>
+    <% rows.forEach(function (o) { %>
+      <tr class="click" data-href="/order/<%= o.id %>">
+        <td><a class="mono" href="/order/<%= o.id %>"><b><%= o.no_order %></b></a><span class="sub"><%= o.no_po || '—' %> · <%= o.pool_kode %></span></td>
+        <td><%= o.pelanggan %></td>
+        <td><span class="chip <%= o.tipe === 'dedicated' ? 'info' : 'mute' %>"><%= o.tipe === 'dedicated' ? 'Dedicated' : 'Biasa' %></span></td>
+        <td class="nowrap"><%= f.tglPendek(o.jadwal_muat) %> <span class="mono"><%= f.jam(o.jadwal_muat) %></span></td>
+        <td class="r mono"><%= o.drops %></td><td class="r mono"><%= o.koli %></td><td class="r mono"><%= f.rupiah(o.nilai) %></td>
+        <td><%- f.status(o.status) %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

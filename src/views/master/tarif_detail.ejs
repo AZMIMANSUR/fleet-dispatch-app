@@ -1,0 +1,68 @@
+<%- include('../partials/top') %>
+<% const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">'; const draft = v && v.status === 'draf' && can('TARIF','ubah'); %>
+<div class="head">
+  <div><div class="crumb"><a href="/master/tarif">Tarif rute</a> / <%= r.pool_kode %></div>
+    <div class="inline"><h1 class="mono"><%= r.kode %></h1><%- f.status(r.status) %></div>
+    <div class="muted"><%= r.nama %> · <%= r.jenis_kendaraan %> · <%= r.pelanggan || 'rute umum' %></div></div>
+  <div class="inline">
+    <% if (can('TARIF','buat') && !versions.some(function (x) { return x.status === 'draf'; })) { %><form method="post" action="/master/tarif/<%= r.id %>/versi-baru"><%- hidden %><button class="btn sec">Buat versi tarif baru</button></form><% } %>
+    <% if (v && v.status === 'draf' && can('TARIF','setujui')) { %><form method="post" action="/master/tarif/<%= r.id %>/versi/<%= v.id %>/aktifkan" data-confirm="Aktifkan versi ini? Versi aktif sebelumnya diarsipkan."><%- hidden %><button class="btn pri">Aktifkan versi <%= v.versi %></button></form><% } %>
+  </div>
+</div>
+<div class="tabs"><% versions.forEach(function (x) { %><a href="?versi=<%= x.id %>" class="<%= v && x.id === v.id ? 'on' : '' %>">v<%= x.versi %> · <%= f.statusLabel(x.status) %></a><% }) %></div>
+<% if (v) { %>
+<form method="post" action="/master/tarif/<%= r.id %>/versi/<%= v.id %>" class="stack" style="gap:18px">
+  <%- hidden %>
+  <section class="card pad">
+    <div class="grid3">
+      <label>Tarif jual per rit<% if (draft) { %><input name="tarif_jual_rute" value="<%= v.tarif_jual_rute %>" inputmode="numeric"><% } else { %><b class="mono"><%= f.rupiah(v.tarif_jual_rute) %></b><% } %></label>
+      <label>Biaya per rit<% if (draft) { %><input name="tarif_biaya_rute" value="<%= v.tarif_biaya_rute %>" inputmode="numeric"><% } else { %><b class="mono"><%= f.rupiah(v.tarif_biaya_rute) %></b><% } %></label>
+      <label>Berlaku mulai<% if (draft) { %><input type="date" name="berlaku_dari" value="<%= v.berlaku_dari %>"><% } else { %><b><%= f.tanggal(v.berlaku_dari) %><%= v.berlaku_sampai ? ' – ' + f.tanggal(v.berlaku_sampai) : '' %></b><% } %></label>
+    </div>
+  </section>
+  <section class="card">
+    <div class="ch"><h2>Drop point &amp; jarak</h2><span class="small muted">Titik pool <%= r.pool_nama %>. Klik koordinat untuk membuka Google Maps.</span></div>
+    <div class="tw"><table>
+      <thead><tr><th>#</th><th>Zona</th><th>Titik peta</th><th class="r">Radius km</th><th class="r">Dari pool km</th><th class="r">Dari drop sebelumnya</th><th class="r">Tarif jual</th><th class="r">Tarif biaya</th><th class="r">Selisih</th></tr></thead>
+      <tbody>
+      <% if (!drops.length) { %><tr><td colspan="9" class="empty">Belum ada drop point.</td></tr><% } %>
+      <% drops.forEach(function (d) { %>
+        <tr><td class="mono"><%= d.urutan_standar %></td><td><b><%= d.nama_zona %></b></td>
+          <td class="mono small"><a href="https://www.google.com/maps?q=<%= d.lat %>,<%= d.lng %>" target="_blank" rel="noopener"><%= Number(d.lat).toFixed(4) %>, <%= Number(d.lng).toFixed(4) %></a></td>
+          <td class="r"><% if (draft) { %><input name="radius_<%= d.id %>" value="<%= d.radius_km %>" style="width:70px;text-align:right"><% } else { %><span class="mono"><%= f.angka(d.radius_km, 1) %></span><% } %></td>
+          <td class="r"><% if (draft) { %><input name="km_<%= d.id %>" value="<%= d.jarak_dari_pool_km %>" style="width:80px;text-align:right"><% } else { %><span class="mono"><%= f.angka(d.jarak_dari_pool_km, 1) %></span><% } %></td>
+          <td class="r mono"><%= f.angka(d.dariSebelum, 1) %></td>
+          <td class="r"><% if (draft) { %><input name="jual_<%= d.id %>" value="<%= d.tarif_jual === null ? '' : d.tarif_jual %>" style="width:110px;text-align:right"><% } else { %><span class="mono"><%= f.rupiah(d.tarif_jual) %></span><% } %></td>
+          <td class="r"><% if (draft) { %><input name="biaya_<%= d.id %>" value="<%= d.tarif_biaya === null ? '' : d.tarif_biaya %>" style="width:110px;text-align:right"><% } else { %><span class="mono"><%= f.rupiah(d.tarif_biaya) %></span><% } %></td>
+          <td class="r mono"><%= d.tarif_jual !== null ? f.rupiah(d.tarif_jual - d.tarif_biaya) : '—' %></td></tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+    <% if (draft) { %><div style="padding:14px 18px"><button class="btn pri">Simpan versi <%= v.versi %></button></div><% } else { %><div class="small muted" style="padding:12px 18px">Versi <%= f.statusLabel(v.status).toLowerCase() %> tidak bisa diubah. Buat versi baru untuk mengubah tarif.</div><% } %>
+  </section>
+</form>
+<% } %>
+<div class="row">
+  <% if (can('TARIF','ubah')) { %>
+  <form class="card pad stack col" method="post" action="/master/tarif/<%= r.id %>/drop">
+    <%- hidden %>
+    <h2>Tambah drop point</h2>
+    <label>Nama zona<input name="nama_zona" required></label>
+    <label>Titik peta<input name="lokasi" placeholder="-6.2475,107.0186 atau link Google Maps" required></label>
+    <div class="grid3"><label>Radius km<input name="radius_km" value="3"></label><label>Dari pool km<input name="jarak_dari_pool_km"></label></div>
+    <div class="grid2"><label>Tarif jual<input name="tarif_jual" inputmode="numeric"></label><label>Tarif biaya<input name="tarif_biaya" inputmode="numeric"></label></div>
+    <span class="hint">Tarif masuk ke versi draf. Bila belum ada draf, buat versi baru dulu agar tarif aktif tidak berubah.</span>
+    <div><button class="btn sec">Tambah</button></div>
+  </form>
+  <form class="card pad stack col" method="post" action="/master/tarif/<%= r.id %>">
+    <%- hidden %>
+    <h2>Data rute</h2>
+    <label>Nama<input name="nama" value="<%= r.nama %>"></label>
+    <label>Kendaraan<select name="jenis_kendaraan"><% ['Engkel Box','CDD Box','CDD Bak','Fuso Box'].forEach(function (j) { %><option <%= r.jenis_kendaraan === j ? 'selected' : '' %>><%= j %></option><% }) %></select></label>
+    <input type="hidden" name="pelanggan_id" value="<%= r.pelanggan_id || '' %>">
+    <label>Status<select name="status"><option value="aktif">Aktif</option><option value="nonaktif" <%= r.status === 'nonaktif' ? 'selected' : '' %>>Nonaktif</option></select></label>
+    <div><button class="btn sec">Simpan rute</button></div>
+  </form>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>

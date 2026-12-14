@@ -1,0 +1,52 @@
+<%- include('partials/top') %>
+<div class="head">
+  <div><div class="crumb">Operasional</div><h1>Perencanaan rute &amp; jadwal</h1><div class="muted">Pilih drop dari order terkonfirmasi, tentukan rute tarif, lalu buat trip. Satu trip boleh berisi beberapa order.</div></div>
+</div>
+<% if (!activePool && backlog.length > 1) { %>
+<div class="tabs"><% backlog.forEach(function (b) { %><a href="?pool=<%= b.pool_id %>" class="<%= b.pool_id === poolId ? 'on' : '' %>"><%= b.kode %> <span class="mono">(<%= b.n %>)</span></a><% }) %></div>
+<% } %>
+<div class="row">
+  <form class="card col2" method="post" action="/perencanaan/trip">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="pool_id" value="<%= poolId %>">
+    <div class="ch"><h2>Drop belum masuk trip</h2><span class="chip mute"><%= drops.length %> drop</span></div>
+    <div class="tw"><table>
+      <thead><tr><th><input type="checkbox" data-checkall="drop" aria-label="Pilih semua"></th><th>Order · penerima</th><th>Zona</th><th>Muat</th><th>Jendela</th><th class="r">Berat</th><th class="r">Tarif drop</th></tr></thead>
+      <tbody>
+      <% if (!drops.length) { %><tr><td colspan="7" class="empty">Semua order terkonfirmasi sudah masuk trip.</td></tr><% } %>
+      <% drops.forEach(function (d) { %>
+        <tr>
+          <td><input type="checkbox" name="drop" value="<%= d.id %>" aria-label="Pilih <%= d.nama_penerima %>"></td>
+          <td><b><%= d.nama_penerima %></b><span class="sub"><a class="mono" href="/order/<%= d.order_id %>"><%= d.no_order %></a> · <%= d.pelanggan %><%= d.tipe === 'dedicated' ? ' · dedicated' : '' %></span></td>
+          <td><%- d.nama_zona ? d.nama_zona + '<span class="sub mono">' + d.rute_kode + '</span>' : '<span class="chip warn">Di luar zona</span>' %></td>
+          <td class="nowrap"><%= f.tglPendek(d.jadwal_muat) %><span class="sub"><%= d.jenis_kendaraan %> · <%= d.jenis_barang %></span></td>
+          <td class="mono nowrap"><%= f.jam(d.jendela_mulai) %>–<%= f.jam(d.jendela_selesai) %></td>
+          <td class="r mono"><%= f.angka(d.berat_kg) %> kg</td>
+          <td class="r mono"><%= f.rupiah(d.tarif_drop) %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+    <% if (drops.length && can('PLANNING','buat')) { %>
+    <div class="grid3" style="padding:16px 18px;border-top:1px solid var(--line2);align-items:end">
+      <label>Rute tarif<select name="rute_id" required><% rute.forEach(function (r) { %><option value="<%= r.id %>"><%= r.kode %> · <%= r.jenis_kendaraan %></option><% }) %></select></label>
+      <label>Tanggal trip<input type="date" name="tanggal" value="<%= defaultTgl %>" required></label>
+      <button class="btn pri" type="submit">Buat trip dari drop terpilih</button>
+    </div>
+    <div class="small muted" style="padding:0 18px 14px">Jangan mencampur pangan dengan bahan kimia dalam satu unit. Muatan dicek lagi terhadap kapasitas unit saat alokasi.</div>
+    <% } %>
+  </form>
+  <section class="card col">
+    <div class="ch"><h2>Trip direncanakan</h2><a class="small" href="/alokasi">Ke alokasi →</a></div>
+    <% if (!trips.length) { %><div class="empty">Belum ada trip.</div><% } %>
+    <% trips.forEach(function (t) { const c = cap[t.jenis_kendaraan] || 4000; const pct = Math.min(100, 100 * t.berat / c); const margin = t.pendapatan_est - t.biaya_est; %>
+      <a href="/trip/<%= t.id %>" style="display:block;padding:12px 18px;border-top:1px solid var(--line2);text-decoration:none;color:inherit">
+        <div class="inline" style="justify-content:space-between"><b class="mono"><%= t.no_trip %></b><%- f.status(t.status) %></div>
+        <div class="small muted"><%= f.tglPendek(t.tanggal) %> · <%= t.rute_kode %> · <%= t.stops %> drop · <%= f.angka(t.km_rencana) %> km</div>
+        <div class="bar <%= pct > 95 ? 'bad' : pct > 85 ? 'warn' : '' %>" style="margin:6px 0"><span style="width:<%= pct %>%"></span></div>
+        <div class="small inline" style="justify-content:space-between"><span><%= f.angka(t.berat) %> / <%= f.angka(c) %> kg</span><span>Margin <b class="mono"><%= f.rupiah(margin) %></b></span></div>
+      </a>
+    <% }) %>
+  </section>
+</div>
+<%- include('partials/bottom') %>

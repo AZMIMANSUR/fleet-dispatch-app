@@ -1,0 +1,60 @@
+<%- include('../partials/top') %>
+<% const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">'; const open = r.status !== 'selesai' && can('REKONSILIASI','ubah'); %>
+<div class="head">
+  <div><div class="crumb"><a href="/billing">Rekonsiliasi tagihan</a></div>
+    <div class="inline"><h1 class="mono"><%= r.no_rek %></h1><%- f.status(r.status) %></div>
+    <div class="muted"><%= r.pelanggan %> · periode <%= f.tanggal(r.periode_mulai) %> – <%= f.tanggal(r.periode_akhir) %> · batas respons <%= f.tanggal(r.batas_respons) %></div>
+  </div>
+  <div class="inline">
+    <a class="btn sec" href="/billing/<%= r.id %>/statement" target="_blank" rel="noopener">Statement</a>
+    <a class="btn sec" href="/billing/<%= r.id %>/statement?format=csv">Unduh CSV</a>
+    <% if (open && ['cek_internal','statement_terkirim','kumpulkan'].includes(r.status)) { %>
+      <form class="inl" method="post" action="/billing/<%= r.id %>/tahap"><%- hidden %><button class="btn pri"><%= r.status === 'cek_internal' ? 'Cek selesai · kirim statement' : r.status === 'statement_terkirim' ? 'Mulai pencocokan pelanggan' : 'Lanjut' %></button></form>
+    <% } %>
+    <% if (r.status === 'pencocokan' && can('REKONSILIASI','setujui')) { %>
+      <form class="inl" method="post" action="/billing/<%= r.id %>/invoice" data-confirm="Terbitkan invoice dari SA yang disetujui?"><%- hidden %><button class="btn pri" <%= summary.sanggah || summary.belum ? 'disabled' : '' %>>Terbitkan invoice</button></form>
+    <% } %>
+  </div>
+</div>
+<div class="tabs"><% STAGES.forEach(function (s, i) { const cur = STAGES.indexOf(r.status); %><span class="chip <%= i < cur ? 'ok' : i === cur ? 'info' : 'mute' %>"><%= i + 1 %>. <%= f.statusLabel(s) %></span><% }) %></div>
+<div class="kpis">
+  <div class="kpi"><span class="l">Nilai ditagih</span><span class="v" style="font-size:20px"><%= f.rupiah(summary.total) %></span><span class="s">+ PPN <%= ppn %>% = <%= f.rupiah(Math.round(summary.total * (1 + ppn / 100))) %></span></div>
+  <div class="kpi"><span class="l">Disetujui pelanggan</span><span class="v" style="font-size:20px"><%= f.rupiah(summary.disetujui) %></span></div>
+  <div class="kpi"><span class="l">Sanggahan terbuka</span><span class="v"><%= summary.sanggah %></span><span class="s">Harus 0 sebelum invoice</span></div>
+  <div class="kpi"><span class="l">Belum dikonfirmasi</span><span class="v"><%= summary.belum %></span><span class="s"><%= summary.ditahan %> ditahan (dikeluarkan saat invoice)</span></div>
+  <% if (r.no_invoice) { %><a class="kpi" href="/billing/invoice"><span class="l">Invoice</span><span class="v" style="font-size:18px"><%= r.no_invoice %></span><span class="s"><%= f.rupiah(r.invoice_total) %></span></a><% } %>
+</div>
+<section class="card">
+  <div class="ch"><h2>Surat angkut</h2>
+    <% if (open && r.status === 'pencocokan' && summary.belum) { %><form method="post" action="/billing/<%= r.id %>/setujui-semua"><%- hidden %><button class="btn sec sm">Tandai semua yang belum sebagai disetujui</button></form><% } %>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>SA · tanggal</th><th>Penerima · PO</th><th class="r">Koli kirim/terima</th><th class="r">Nilai</th><th>Status pelanggan</th><th></th></tr></thead>
+    <tbody>
+    <% items.forEach(function (i) { %>
+      <tr id="item-<%= i.id %>">
+        <td><b class="mono"><%= i.no_sa %></b><span class="sub"><%= f.tanggal(i.tanggal) %> · <%= i.no_trip %></span><span class="sub"><%= i.fisik_kembali ? 'Fisik kembali ' + f.tanggal(i.fisik_kembali) : 'Fisik belum kembali' %></span></td>
+        <td><%= i.nama_penerima %><span class="sub"><%= i.nama_zona || '' %> · PO <%= i.no_po || '—' %></span><% if (i.ba) { %><span class="sub" style="color:#8A4A06">BA: <%= i.ba %></span><% } %></td>
+        <td class="r mono"><%= i.koli_kirim %>/<%= i.koli_terima %></td>
+        <td class="r mono"><%= f.rupiah(Number(i.nilai) + Number(i.koreksi || 0)) %><% if (i.koreksi) { %><span class="sub">semula <%= f.rupiah(i.nilai) %></span><% } %></td>
+        <td><%- f.status(i.status) %><% if (i.sanggahan) { %><span class="sub"><%= i.sanggahan %></span><% } %></td>
+        <td class="nowrap"><% if (open) { %>
+          <% if (i.status !== 'disetujui') { %><form class="inl" method="post" action="/billing/<%= r.id %>/item/<%= i.id %>"><%- hidden %><input type="hidden" name="aksi" value="setujui"><button class="btn sec sm">Setujui</button></form><% } %>
+          <details style="display:inline-block"><summary class="btn sec sm">Lainnya</summary>
+            <div class="card pad stack" style="position:absolute;right:24px;z-index:5;width:300px">
+              <form method="post" action="/billing/<%= r.id %>/item/<%= i.id %>" class="stack"><%- hidden %><input type="hidden" name="aksi" value="sanggah"><label>Alasan sanggahan<input name="alasan" required></label><button class="btn sec sm">Catat sanggahan</button></form>
+              <form method="post" action="/billing/<%= r.id %>/item/<%= i.id %>" class="stack"><%- hidden %><input type="hidden" name="aksi" value="koreksi"><label>Nilai baru disepakati<input name="nilai_baru" inputmode="numeric" required></label><button class="btn sec sm">Koreksi nilai</button></form>
+              <div class="inline">
+                <form method="post" action="/billing/<%= r.id %>/item/<%= i.id %>"><%- hidden %><input type="hidden" name="aksi" value="tahan"><button class="btn sec sm">Tahan</button></form>
+                <form method="post" action="/billing/<%= r.id %>/item/<%= i.id %>" data-confirm="Batalkan SA ini dari tagihan?"><%- hidden %><input type="hidden" name="aksi" value="batal"><button class="btn dng sm">Batalkan</button></form>
+                <% if (i.status !== 'siap') { %><form method="post" action="/billing/<%= r.id %>/item/<%= i.id %>"><%- hidden %><input type="hidden" name="aksi" value="buka"><button class="btn sec sm">Reset</button></form><% } %>
+              </div>
+            </div>
+          </details>
+        <% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

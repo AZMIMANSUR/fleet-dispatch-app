@@ -1,0 +1,16 @@
+<%- include('_shell_top') %>
+<div class="stack" style="gap:6px">
+  <h2 style="font-size:22px">Halo, <%= user.nama.split(' ')[0] %></h2>
+  <div class="muted">Peran <b><%= user.peran_nama %></b>. Pilih pool yang ingin dibuka; bisa diganti nanti dari bagian atas layar.</div>
+</div>
+<form method="post" action="/pool" class="stack" style="gap:16px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="poolpick" role="radiogroup" aria-label="Pool">
+    <label><span><b>Semua pool dalam lingkup</b><br><span class="small muted"><%= poolOptions.length %> pool</span></span><input type="radio" name="pool" value="semua" checked></label>
+    <% poolOptions.forEach(function (p) { %>
+    <label><span><b><%= p.nama %></b><br><span class="small muted mono"><%= p.kode %></span></span><input type="radio" name="pool" value="<%= p.id %>"></label>
+    <% }) %>
+  </div>
+  <button class="btn pri" type="submit" style="min-height:46px">Buka dashboard</button>
+</form>
+<%- include('_shell_bottom') %>

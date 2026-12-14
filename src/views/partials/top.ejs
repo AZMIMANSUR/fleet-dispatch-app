@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %> · Armada</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/app.css?v=<%= assetVer %>">
+<script src="/static/js/app.js?v=<%= assetVer %>" defer></script>
+</head>
+<body>
+<div class="shell">
+<nav class="side" aria-label="Menu utama">
+  <a class="brand" href="/">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5CC59F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Armada</a>
+  <% let lastGrp = 'Operasional'; nav.forEach(function (m) {
+       if (m.grup !== lastGrp) { lastGrp = m.grup; %><div class="grp"><%= m.grup %></div><% }
+       const on = m.path === '/' ? path === '/' : path.startsWith(m.path); %>
+    <a class="nl<%= on ? ' on' : '' %>" href="<%= m.path %>"><span class="n"><%= m.ikon %></span><%= m.nama %></a>
+  <% }) %>
+  <form class="logout" method="post" action="/logout">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button type="submit"><span class="n">⏻</span>Keluar</button>
+  </form>
+</nav>
+<div class="main">
+  <div class="top">
+    <% if (poolOptions && poolOptions.length > 1) { %>
+    <form method="post" action="/pool">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="next" value="<%= path %>">
+      <label for="poolsel" class="small" style="flex-direction:row;align-items:center">Pool</label>
+      <select id="poolsel" name="pool" data-autosubmit>
+        <option value="semua">Semua pool dalam lingkup (<%= poolOptions.length %>)</option>
+        <% poolOptions.forEach(function (p) { %><option value="<%= p.id %>" <%= activePool === p.id ? 'selected' : '' %>><%= p.kode %> · <%= p.nama %></option><% }) %>
+      </select>
+    </form>
+    <% } else if (poolOptions && poolOptions.length === 1) { %>
+    <span class="who">Pool <b><%= poolOptions[0].kode %></b> · <%= poolOptions[0].nama %></span>
+    <% } %>
+    <a class="who" href="/akun"><b><%= user.nama %></b> · <%= user.peran_nama %></a>
+  </div>
+  <div class="content">
+  <% if (locals.waStatus && !waStatus.tersambung) { %>
+    <div class="note bad wa-down" role="alert"><span><b>WhatsApp terputus.</b> Penugasan dan kode OTP ke pengemudi/pengguna tidak terkirim<%= waStatus.error ? ' (' + waStatus.error + ')' : '' %>. Buka halaman WA Listener dan scan ulang QR.</span></div>
+  <% } %>
+  <% if (flash) { %><div class="note <%= flash.type %>" role="status"><%= flash.msg %></div><% } %>

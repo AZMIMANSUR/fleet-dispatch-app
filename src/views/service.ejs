@@ -1,0 +1,54 @@
+<%- include('partials/top') %>
+<div class="head"><div><div class="crumb">Operasional</div><h1>Servis armada berdasarkan trip</h1><div class="muted">Batas servis berikutnya dibandingkan dengan km trip yang sudah dijadwalkan untuk tiap unit.</div></div></div>
+<% const lbl = { lewat: ['Lewat batas saat trip terjadwal', 'bad'], mendekati: ['Mendekati batas', 'warn'], servis: ['Sedang di bengkel', 'info'], aman: ['Aman', 'ok'] }; %>
+<div class="kpis">
+  <% ['lewat','mendekati','servis','aman'].forEach(function (k) { %><div class="kpi"><span class="l"><%= lbl[k][0] %></span><span class="v"><%= units.filter(function (u) { return u.proyeksi === k; }).length %></span></div><% }) %>
+</div>
+<section class="card">
+  <div class="ch"><h2>Proyeksi per unit</h2></div>
+  <div class="tw"><table>
+    <thead><tr><th>Unit</th><th class="r">Odometer</th><th class="r">Batas servis</th><th class="r">Sisa km</th><th class="r">Km trip terjadwal</th><th>Proyeksi</th><th>Work order</th></tr></thead>
+    <tbody>
+    <% units.forEach(function (u) { %>
+      <tr>
+        <td><b><%= u.no_polisi %></b><span class="sub"><%= u.pool_kode %> · <%= u.jenis %> · <%- f.status(u.status) %></span></td>
+        <td class="r mono"><%= f.angka(u.odometer) %></td><td class="r mono"><%= f.angka(u.batas) %></td>
+        <td class="r mono"><%= f.angka(u.sisa) %></td><td class="r mono"><%= f.angka(u.kmJadwal) %><span class="sub"><%= u.jadwal.length %> trip</span></td>
+        <td><span class="chip <%= lbl[u.proyeksi][1] %>"><%= lbl[u.proyeksi][0] %></span><% if (u.lewatDi) { %><span class="sub">di <span class="mono"><%= u.lewatDi.no %></span> (<%= f.tglPendek(u.lewatDi.tgl) %>)</span><% } %></td>
+        <td><% if (u.wo) { %><span class="mono small"><%= u.wo.no_wo %></span><span class="sub"><%= f.statusLabel(u.wo.status) %> · <%= f.tanggal(u.wo.jadwal) %></span><% } else { %>—<% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<div class="row">
+  <% if (can('SERVIS','buat')) { %>
+  <form class="card pad stack col" method="post" action="/servis/wo">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2>Jadwalkan servis</h2>
+    <label>Unit<select name="unit_id" required><option value="">Pilih unit</option><% units.forEach(function (u) { %><option value="<%= u.id %>"><%= u.no_polisi %> · sisa <%= f.angka(u.sisa) %> km</option><% }) %></select></label>
+    <label>Jenis servis<input name="jenis_servis" placeholder="Contoh: servis berkala, ganti filter solar" required></label>
+    <div class="grid2"><label>Tanggal<input type="date" name="jadwal" value="<%= today %>" required></label><label>Km jatuh tempo<input name="km_jatuh_tempo" inputmode="numeric"></label></div>
+    <label>Bengkel<input name="bengkel" placeholder="Internal atau nama vendor"></label>
+    <div><button class="btn pri">Buat work order</button></div>
+  </form>
+  <% } %>
+  <section class="card col2">
+    <div class="ch"><h2>Work order</h2></div>
+    <div class="tw"><table>
+      <thead><tr><th>WO</th><th>Unit</th><th>Pekerjaan</th><th>Jadwal</th><th class="r">Biaya</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      <% wos.forEach(function (w) { %>
+        <tr><td class="mono"><%= w.no_wo %></td><td><%= w.no_polisi %><span class="sub"><%= w.pool_kode %></span></td><td><%= w.jenis_servis %><span class="sub"><%= w.bengkel || '' %><%= w.p2h_id ? ' · dari temuan P2H' : '' %></span></td>
+          <td class="nowrap"><%= f.tanggal(w.jadwal) %></td><td class="r mono"><%= f.rupiah(w.biaya) %></td><td><%- f.status(w.status) %></td>
+          <td class="nowrap"><% if (can('SERVIS','ubah')) { %>
+            <% if (w.status === 'dijadwalkan') { %><form class="inl" method="post" action="/servis/wo/<%= w.id %>/mulai"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sec sm">Masuk bengkel</button></form><% } %>
+            <% if (w.status === 'di_bengkel') { %><form class="inline" method="post" action="/servis/wo/<%= w.id %>/selesai"><input type="hidden" name="_csrf" value="<%= csrf %>"><input name="biaya" placeholder="Biaya" inputmode="numeric" style="width:110px;min-height:32px"><button class="btn pri sm">Selesai</button></form><% } %>
+            <% if (['dijadwalkan','di_bengkel'].includes(w.status)) { %><form class="inl" method="post" action="/servis/wo/<%= w.id %>/batal" data-confirm="Batalkan work order?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sec sm">Batal</button></form><% } %>
+          <% } %></td></tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+<%- include('partials/bottom') %>

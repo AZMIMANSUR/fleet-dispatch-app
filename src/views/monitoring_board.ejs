@@ -1,0 +1,130 @@
+<% const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">';
+   const wa = function (n) { if (!n) return ''; const d = String(n).replace(/\D/g, ''); return 'https://wa.me/' + (d.startsWith('0') ? '62' + d.slice(1) : d); };
+   const stopDone = function (s) { return ['terkirim','dengan_catatan','gagal'].includes(s.status); };
+   const tabs = [['semua', 'Sedang jalan', count.jalan, ''], ['tindakan', 'Perlu tindakan', count.tindakan, count.tindakan ? 'bad' : ''], ['telat', 'Berisiko telat', count.telat, count.telat ? 'warn' : ''], ['exception', 'Exception terbuka', count.exception, count.exception ? 'bad' : ''], ['gps', 'GPS hilang', count.gps, count.gps ? 'warn' : ''], ['kembali', 'Menunggu tutup trip', count.kembali, '']]; %>
+<div class="mon-board" data-exc="<%= excIds.join(',') %>" data-updated="<%= f.jam(now) %>">
+<nav class="mon-sum" aria-label="Saring trip">
+  <% tabs.forEach(function (x) { %>
+    <a href="/monitoring<%= x[0] === 'semua' ? '' : '?f=' + x[0] %>" class="mon-tile <%= x[3] %> <%= filter === x[0] ? 'on' : '' %>" <%= filter === x[0] ? 'aria-current=page' : '' %>>
+      <span class="n mono"><%= x[2] %></span><span class="l"><%= x[1] %></span>
+    </a>
+  <% }) %>
+</nav>
+
+<% if (!rows.length) { %>
+  <div class="card empty-state">
+    <b><%= filter === 'semua' ? 'Tidak ada trip yang sedang jalan.' : filter === 'kembali' ? 'Tidak ada trip yang menunggu ditutup.' : 'Semua aman.' %></b>
+    <span class="muted"><%= filter === 'semua' || filter === 'kembali' ? '' : 'Tidak ada trip di kategori "' + FILTERS[filter].label.toLowerCase() + '".' %></span>
+  </div>
+<% } %>
+
+<div class="mon-list">
+<% rows.forEach(function (t) { const n = t.next; %>
+  <article class="mtrip tone-<%= t.tone %>" data-drawer="<%= t.id %>" tabindex="0" aria-label="<%= t.no_trip %>">
+    <div class="mt-main">
+      <div class="mt-id">
+        <a class="mono nowrap" href="/trip/<%= t.id %>"><b><%= t.no_trip %></b></a>
+        <span class="sub"><%= t.pool_kode %> · <%= t.rute_kode %> · berangkat <%= f.jam(t.berangkat_at) %></span>
+        <span class="mt-unit"><b><%= t.no_polisi %></b> · <%= t.pengemudi %></span>
+      </div>
+
+      <div class="mt-route">
+        <ol class="tl" aria-label="Drop <%= t.selesai %> dari <%= t.total %> selesai">
+          <% t.stops.forEach(function (s) { const cls = stopDone(s) ? (s.status === 'gagal' ? 'fail' : s.status === 'dengan_catatan' ? 'note' : 'done') : (n && s.id === n.id ? 'next ' + t.eta : 'wait'); %>
+            <li class="<%= cls %>" title="<%= s.urutan %>. <%= s.nama_penerima %> · jendela <%= f.jam(s.jendela_mulai) %>–<%= f.jam(s.jendela_selesai) %>"><span class="d"></span><span class="t"><%= s.nama_penerima %></span></li>
+          <% }) %>
+        </ol>
+        <div class="mt-next">
+          <% if (t.status === 'kembali') { %>
+            <span class="muted">Semua drop selesai · kembali <%= f.jam(t.kembali_at) %>. Tunggu pertanggungjawaban uang jalan.</span>
+          <% } else if (n) { %>
+            <% if (n.tiba) { %><span class="eta-pill <%= t.eta %>">Tiba <%= f.jam(n.tiba) %></span><% if (n.tiba_via === 'wa' || n.tiba_via === 'lokasi_wa') { %><span class="via-wa">via WA</span><% } %><span class="muted">bongkar, menunggu POD ·</span>
+            <% } else { %><span class="eta-pill <%= t.eta %>"><%= n.eta ? 'ETA ' + f.jam(n.eta) : 'ETA —' %></span><% } %>
+            <span><b><%= n.nama_penerima %></b> · jendela s/d <%= f.jam(n.jendela_selesai) %><% if (t.etaText) { %> · <span class="txt-<%= t.eta %>"><%= t.etaText %></span><% } %></span>
+          <% } else { %>
+            <span class="muted">Semua drop selesai, menuju pool.</span>
+          <% } %>
+        </div>
+      </div>
+
+      <div class="mt-pos">
+        <% if (t.gps) { %>
+          <span><%= t.gps.jarak !== undefined ? '± ' + f.angka(t.gps.jarak, t.gps.jarak < 10 ? 1 : 0) + ' km ke ' + n.nama_penerima : 'Posisi diterima' %></span>
+          <span class="sub"><%= t.gps.berhenti ? 'Berhenti' : t.gps.kecepatan + ' km/jam' %> · <%= t.gps.umurText %></span>
+          <% if (t.gps.stale) { %><span class="chip warn">GPS hilang <%= durasi(t.gps.umur) %></span><% } %>
+        <% } else { %>
+          <span class="chip warn">Belum ada data GPS</span>
+        <% } %>
+      </div>
+
+      <div class="mt-act">
+        <% if (t.no_whatsapp) { %><a class="btn sec sm" href="<%= wa(t.no_whatsapp) %>" target="_blank" rel="noopener">WhatsApp</a><% } %>
+        <button type="button" class="btn sec sm" data-drawer-open="<%= t.id %>">Detail</button>
+      </div>
+    </div>
+
+    <% t.exceptions.forEach(function (e) { %>
+      <div class="mt-exc lv<%= e.level %>">
+        <div class="mt-exc-txt">
+          <span class="chip <%= e.level >= 2 ? 'bad' : 'warn' %>">Level <%= e.level %></span>
+          <b><%= e.jenis.replace(/_/g, ' ') %></b>
+          <span class="muted">· <%= e.status === 'terbuka' ? 'terbuka' : 'ditangani' %> <%= e.umur %></span>
+          <div class="small exc-ket"><%= (e.keterangan || '').split('\n').slice(-1)[0] %></div>
+        </div>
+        <% if (can('MONITORING','ubah')) { %>
+        <form method="post" action="/trip/<%= t.id %>/exception/<%= e.id %>" class="mt-exc-form"><%- hidden %><input type="hidden" name="kembali" value="monitoring">
+          <input name="catatan" placeholder="Tindakan (opsional)" aria-label="Tindakan untuk exception <%= e.jenis %>">
+          <% if (e.status === 'terbuka') { %><button class="btn sec sm" name="status" value="ditangani">Tangani</button><% } %>
+          <button class="btn pri sm" name="status" value="selesai">Selesai</button>
+        </form>
+        <% } %>
+      </div>
+    <% }) %>
+  </article>
+
+  <template id="drawer-<%= t.id %>">
+    <div class="drawer-head">
+      <div><a class="mono" href="/trip/<%= t.id %>"><b><%= t.no_trip %></b></a> <%- f.status(t.status) %>
+        <div class="small muted"><%= t.rute_kode %> · <%= t.rute_nama %></div></div>
+      <button type="button" class="lb-x dark" data-drawer-close aria-label="Tutup">×</button>
+    </div>
+    <div class="drawer-sec">
+      <div class="kv"><span>Unit</span><span><b><%= t.no_polisi %></b> · <%= t.unit_jenis %></span></div>
+      <div class="kv"><span>Pengemudi</span><span><%= t.pengemudi %></span></div>
+      <div class="inline">
+        <% if (t.no_whatsapp) { %><a class="btn pri sm" href="<%= wa(t.no_whatsapp) %>" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec sm" href="tel:<%= t.no_whatsapp %>">Telepon <%= t.no_whatsapp %></a><% } %>
+      </div>
+      <% if (t.gps) { %><div class="small muted">Posisi <%= f.jam(t.gps.waktu) %> (<%= t.gps.umurText %>) · <%= Number(t.gps.lat).toFixed(5) %>, <%= Number(t.gps.lng).toFixed(5) %> · <a href="https://www.google.com/maps?q=<%= t.gps.lat %>,<%= t.gps.lng %>" target="_blank" rel="noopener">Buka di Google Maps</a></div><% } %>
+    </div>
+    <div class="drawer-sec">
+      <h3>Drop (<%= t.selesai %>/<%= t.total %> selesai)</h3>
+      <ol class="drop-list">
+      <% t.stops.forEach(function (s) { %>
+        <li class="<%= stopDone(s) ? 'done' : (n && s.id === n.id ? 'next' : '') %>">
+          <div class="inline" style="justify-content:space-between"><b><%= s.urutan %>. <%= s.nama_penerima %></b><%- f.status(s.status) %></div>
+          <div class="small muted"><%= s.alamat %></div>
+          <div class="small">Jendela <span class="mono"><%= f.jam(s.jendela_mulai) %>–<%= f.jam(s.jendela_selesai) %></span> · <%= s.koli %> koli ·
+            <%= s.selesai ? 'selesai ' + f.jam(s.selesai) : s.tiba ? 'tiba ' + f.jam(s.tiba) : s.eta ? 'ETA ' + f.jam(s.eta) : 'ETA —' %><% if (s.tiba && (s.tiba_via === 'wa' || s.tiba_via === 'lokasi_wa')) { %> <span class="via-wa">via WA</span><% } %></div>
+        </li>
+      <% }) %>
+      </ol>
+      <% if (t.status === 'berangkat' && can('MONITORING','ubah')) { %><a class="btn sec sm" href="/trip/<%= t.id %>#stop">Isi POD di halaman trip</a><% } %>
+    </div>
+    <% if (t.status === 'berangkat' && can('MONITORING','buat')) { %>
+    <div class="drawer-sec">
+      <h3>Catat exception</h3>
+      <form method="post" action="/trip/<%= t.id %>/exception" class="stack" style="gap:10px"><%- hidden %><input type="hidden" name="kembali" value="monitoring">
+        <div class="grid2">
+          <label>Jenis<select name="jenis"><option value="terlambat">Terlambat</option><option value="mogok">Mogok / kerusakan</option><option value="berhenti_tidak_terjadwal">Berhenti tidak terjadwal</option><option value="penerima_tidak_ada">Penerima tidak ada</option><option value="kecelakaan">Kecelakaan</option><option value="lainnya">Lainnya</option></select></label>
+          <label>Level<select name="level"><option value="1">1 · dispatcher</option><option value="2">2 · supervisor</option><option value="3">3 · manajer</option></select></label>
+        </div>
+        <label>Keterangan<input name="keterangan" required placeholder="Mis. ban bocor di tol km 23"></label>
+        <div><button class="btn pri">Catat exception</button></div>
+      </form>
+    </div>
+    <% } %>
+    <div class="drawer-sec"><a href="/trip/<%= t.id %>">Buka halaman trip lengkap →</a></div>
+  </template>
+<% }) %>
+</div>
+</div>

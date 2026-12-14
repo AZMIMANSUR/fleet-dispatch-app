@@ -1,0 +1,26 @@
+<%- include('partials/top') %>
+<div class="head"><div><div class="crumb">Operasional</div><h1>Alokasi unit &amp; pengemudi</h1><div class="muted">Saat trip dialokasikan, detail order otomatis dikirim ke WhatsApp pengemudi.</div></div></div>
+<div class="kpis">
+  <div class="kpi"><span class="l">Perlu alokasi</span><span class="v"><%= rows.filter(function (r) { return r.status === 'direncanakan'; }).length %></span></div>
+  <div class="kpi"><span class="l">Teralokasi</span><span class="v"><%= rows.filter(function (r) { return r.status === 'teralokasi'; }).length %></span><span class="s"><%= rows.filter(function (r) { return r.wa_status === 'dikonfirmasi'; }).length %> sudah balas SIAP</span></div>
+  <div class="kpi"><span class="l">Unit siap</span><span class="v"><%= (units.find(function (u) { return u.status === 'siap'; }) || { n: 0 }).n %></span><span class="s"><%= units.map(function (u) { return u.n + ' ' + f.statusLabel(u.status).toLowerCase(); }).join(' · ') %></span></div>
+  <div class="kpi"><span class="l">Pengemudi bertugas hari ini</span><span class="v"><%= drivers.bertugas %></span><span class="s">dari <%= drivers.total %> aktif</span></div>
+</div>
+<section class="card">
+  <div class="tw"><table>
+    <thead><tr><th>Trip</th><th>Tanggal</th><th>Rute</th><th class="r">Drop</th><th class="r">Berat</th><th>Unit</th><th>Pengemudi</th><th>WhatsApp</th><th>Status</th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="9" class="empty">Tidak ada trip yang menunggu alokasi.</td></tr><% } %>
+    <% rows.forEach(function (t) { %>
+      <tr class="click" data-href="/trip/<%= t.id %>#alokasi">
+        <td><a class="mono" href="/trip/<%= t.id %>#alokasi"><b><%= t.no_trip %></b></a><span class="sub"><%= t.pool_kode %></span></td>
+        <td class="nowrap"><%= f.tglPendek(t.tanggal) %></td><td><%= t.rute_kode %><span class="sub"><%= t.jenis_kendaraan %></span></td>
+        <td class="r mono"><%= t.stops %></td><td class="r mono"><%= f.angka(t.berat) %> kg</td>
+        <td><%= t.no_polisi || '—' %></td><td><%= t.pengemudi || '—' %></td>
+        <td><%- t.wa_status ? f.status(t.wa_status) : '—' %></td><td><%- f.status(t.status) %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('partials/bottom') %>

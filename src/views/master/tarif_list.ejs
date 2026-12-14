@@ -1,0 +1,30 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb">Data master</div><h1>Tarif rute &amp; drop point</h1><div class="muted">Setiap rute punya tarif dasar per rit dan tarif per drop point (zona). Perubahan tarif dibuat sebagai versi baru.</div></div></div>
+<div class="row">
+  <section class="card col2">
+    <div class="tw"><table>
+      <thead><tr><th>Rute</th><th>Pool</th><th>Kendaraan</th><th>Khusus pelanggan</th><th class="r">Drop</th><th class="r">Tarif rute</th><th>Versi aktif</th><th>Status</th></tr></thead>
+      <tbody>
+      <% if (!rows.length) { %><tr><td colspan="8" class="empty">Belum ada rute.</td></tr><% } %>
+      <% rows.forEach(function (r) { %>
+        <tr class="click" data-href="/master/tarif/<%= r.id %>"><td><a class="mono" href="/master/tarif/<%= r.id %>"><b><%= r.kode %></b></a><span class="sub"><%= r.nama %></span></td><td><%= r.pool_kode %></td><td><%= r.jenis_kendaraan %></td><td><%= r.pelanggan || 'Umum' %></td>
+          <td class="r mono"><%= r.drops %></td><td class="r mono"><%= r.aktif ? f.rupiah(r.aktif.tarif_jual_rute) : '—' %></td>
+          <td><%= r.aktif ? 'v' + r.aktif.versi + ' sejak ' + f.tanggal(r.aktif.berlaku_dari) : '—' %><%- r.draf ? ' <span class="chip warn">ada draf</span>' : '' %></td><td><%- f.status(r.status) %></td></tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+  </section>
+  <% if (can('TARIF','buat')) { %>
+  <form class="card pad stack col" method="post" action="/master/tarif">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h2>Rute baru</h2>
+    <label>Pool<select name="pool_id"><% poolOptions.forEach(function (p) { %><option value="<%= p.id %>" <%= activePool === p.id ? 'selected' : '' %>><%= p.kode %> · <%= p.nama %></option><% }) %></select></label>
+    <div class="grid2"><label>Kode<input name="kode" placeholder="CKG-BKS-CDD" required></label><label>Kendaraan<select name="jenis_kendaraan"><% JENIS_KENDARAAN.forEach(function (j) { %><option><%= j %></option><% }) %></select></label></div>
+    <label>Nama<input name="nama" placeholder="Cakung → Bekasi" required></label>
+    <label>Khusus pelanggan<select name="pelanggan_id"><option value="">Umum (semua pelanggan)</option><% pelanggan.forEach(function (c) { %><option value="<%= c.id %>"><%= c.nama %></option><% }) %></select></label>
+    <div class="grid2"><label>Tarif jual per rit<input name="tarif_jual_rute" inputmode="numeric"></label><label>Biaya per rit<input name="tarif_biaya_rute" inputmode="numeric"></label></div>
+    <div><button class="btn pri">Buat rute</button></div>
+  </form>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>

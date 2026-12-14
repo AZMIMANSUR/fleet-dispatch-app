@@ -1,0 +1,85 @@
+<%- include('../partials/top') %>
+<% const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">'; const locked = sel.sistem || !can('PERAN','ubah'); let grp = null; %>
+<div class="head"><div><div class="crumb">Pengaturan</div><h1>Peran &amp; hak akses</h1></div><% if (can('PENGGUNA')) { %><a class="btn sec" href="/pengaturan/pengguna">Kelola pengguna</a><% } %></div>
+<div class="row">
+  <nav class="card col" style="max-width:280px;padding:8px" aria-label="Daftar peran">
+    <% roles.forEach(function (r) { %>
+      <a href="?peran=<%= r.id %>" style="display:block;padding:10px 12px;border-radius:9px;text-decoration:none;color:inherit;<%= r.id === sel.id ? 'background:var(--pri-soft);outline:1.5px solid var(--pri)' : '' %>"><b><%= r.nama %></b><span class="sub"><%= r.users %> pengguna · lingkup <%= r.lingkup_default %></span></a>
+    <% }) %>
+    <% if (can('PERAN','buat')) { %>
+    <details style="padding:10px 12px"><summary><b>+ Peran baru</b></summary>
+      <form method="post" action="/pengaturan/peran" class="stack" style="margin-top:10px"><%- hidden %>
+        <label>Kode<input name="kode" placeholder="SUPERVISOR_GUDANG" required></label>
+        <label>Nama<input name="nama" required></label>
+        <label>Lingkup default<select name="lingkup_default"><option value="pool">Pool</option><option value="branch">Branch</option><option value="semua">Semua</option></select></label>
+        <label>Salin hak dari<select name="salin_dari"><option value="">— kosong —</option><% roles.forEach(function (r) { %><option value="<%= r.id %>"><%= r.nama %></option><% }) %></select></label>
+        <button class="btn sec sm">Buat peran</button>
+      </form>
+    </details>
+    <% } %>
+  </nav>
+  <form class="card col2" method="post" action="/pengaturan/peran/<%= sel.id %>"><%- hidden %>
+    <div class="ch"><div class="stack" style="gap:4px"><div class="inline"><h2><%= sel.nama %></h2><span class="chip mute">Lingkup default: <%= sel.lingkup_default %></span><%- sel.sistem ? '<span class="chip info">Peran sistem</span>' : '' %></div>
+      <span class="small muted"><%= sel.deskripsi || '' %></span></div>
+      <% if (!locked) { %><button class="btn pri">Simpan hak akses</button><% } %></div>
+    <% if (!locked) { %>
+    <div class="grid3" style="padding:0 18px 12px">
+      <label>Nama<input name="nama" value="<%= sel.nama %>"></label>
+      <label>Lingkup default<select name="lingkup_default"><% ['semua','branch','pool'].forEach(function (l) { %><option <%= sel.lingkup_default === l ? 'selected' : '' %>><%= l %></option><% }) %></select></label>
+      <label>Deskripsi<input name="deskripsi" value="<%= sel.deskripsi || '' %>"></label>
+    </div>
+    <% } %>
+    <div class="tw"><table class="matrix">
+      <thead><tr><th class="l">Modul</th><% ACTIONS.forEach(function (a) { %><th><%= a[2] %></th><% }) %></tr></thead>
+      <tbody>
+      <% MODULES.forEach(function (m) { if (m.grup !== grp) { grp = m.grup; %><tr class="grp"><td colspan="7"><%= grp %></td></tr><% } %>
+        <tr><td class="l"><%= m.nama %></td>
+          <% ACTIONS.forEach(function (a) { const ok = m.aksi.includes(a[0]); const on = g[m.kode] && g[m.kode][a[1]]; %>
+            <td><% if (ok) { %><input type="checkbox" name="<%= m.kode %>_<%= a[1] %>" value="1" <%= on ? 'checked' : '' %> <%= locked ? 'disabled' : '' %> aria-label="<%= m.nama %> <%= a[2] %>"><% } else { %><span class="muted">·</span><% } %></td>
+          <% }) %></tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+    <div class="small muted" style="padding:12px 18px">Tanpa "Lihat", hak lain diabaikan. "Setujui" = persetujuan uang jalan, tutup trip, versi tarif, kontrak, servis, dan penerbitan invoice sesuai modulnya. Perubahan langsung berlaku.</div>
+  </form>
+</div>
+<form class="card stack" id="kebijakan" method="post" action="/pengaturan/kebijakan" data-tabs style="gap:0"><%- hidden %><input type="hidden" name="_tab" value="">
+  <div class="tabs-head">
+    <div><h2>Kebijakan keamanan</h2><span class="small muted">Berlaku untuk semua pengguna back office.<%= user.peran_sistem ? '' : ' Hanya Super admin yang bisa mengubah.' %></span></div>
+  </div>
+  <% const nilai = Object.fromEntries(pol.map(function (p) { return [p.kunci, p]; })); const dipakai = {}; const ro = !user.peran_sistem;
+     POLICY_GROUPS.forEach(function (g) { g.items.forEach(function (it) { if (nilai[it.kunci]) dipakai[it.kunci] = 1; }); });
+     const lain = pol.filter(function (p) { return !dipakai[p.kunci]; });
+     const tabs = POLICY_GROUPS.map(function (g, i) { return { id: 'kb-' + i, judul: g.judul, g: g }; });
+     if (lain.length) tabs.push({ id: 'kb-lain', judul: 'Lainnya', lain: lain }); %>
+  <div class="tabbar" role="tablist" aria-label="Kelompok kebijakan">
+    <% tabs.forEach(function (t, i) { %>
+      <button type="button" role="tab" id="<%= t.id %>-tab" aria-controls="<%= t.id %>" aria-selected="<%= i === 0 ? 'true' : 'false' %>" tabindex="<%= i === 0 ? '0' : '-1' %>"><%= t.judul %><span class="tab-dot" hidden title="Ada perubahan belum disimpan"></span></button>
+    <% }) %>
+  </div>
+  <% tabs.forEach(function (t, i) { %>
+  <div class="tabpanel" role="tabpanel" id="<%= t.id %>" aria-labelledby="<%= t.id %>-tab" <%= i === 0 ? '' : 'data-hidden' %>>
+    <% if (t.g) { %>
+      <p class="small muted tab-ket"><%= t.g.ket %></p>
+      <div class="form-grid3">
+      <% t.g.items.forEach(function (it) { const p = nilai[it.kunci]; if (!p) return; %>
+        <label><%= it.label %>
+          <% if (it.pilihan) { %>
+            <select name="<%= it.kunci %>" <%= ro ? 'disabled' : '' %>><% it.pilihan.forEach(function (o) { %><option value="<%= o[0] %>" <%= String(p.nilai) === o[0] ? 'selected' : '' %>><%= o[1] %></option><% }) %></select>
+          <% } else { %>
+            <span class="input-unit"><input name="<%= it.kunci %>" value="<%= p.nilai %>" inputmode="numeric" type="number" min="<%= it.min %>" max="<%= it.max %>" step="1" required <%= ro ? 'readonly' : '' %>><span class="unit"><%= it.satuan %></span></span>
+          <% } %>
+          <% if (it.bantu) { %><span class="hint"><%= it.bantu %></span><% } %>
+        </label>
+      <% }) %>
+      </div>
+    <% } else { %>
+      <div class="form-grid3">
+      <% t.lain.forEach(function (p) { %><label><%= p.keterangan %><input name="<%= p.kunci %>" value="<%= p.nilai %>" inputmode="numeric" <%= ro ? 'readonly' : '' %>></label><% }) %>
+      </div>
+    <% } %>
+  </div>
+  <% }) %>
+  <% if (!ro) { %><div class="tabs-foot"><span class="small muted" data-tabs-status>Semua tab disimpan sekaligus.</span><button class="btn pri">Simpan kebijakan</button></div><% } %>
+</form>
+<%- include('../partials/bottom') %>

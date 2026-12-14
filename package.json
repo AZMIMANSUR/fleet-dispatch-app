@@ -1,0 +1,34 @@
+{
+  "name": "fleet-dispatch-app",
+  "version": "1.0.0",
+  "description": "Fleet & Dispatch Management · back office (Express + EJS + PostgreSQL)",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:init": "node db/migrate.js",
+    "db:seed": "node db/seed.js",
+    "db:reset": "node db/migrate.js --reset && node db/seed.js",
+    "db:setup": "node db/setup.js",
+    "start:docker": "node db/setup.js && node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^18.0.9",
+    "ejs": "^7.0.2",
+    "express": "^4.22.3",
+    "express-rate-limit": "^8.7.1",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "morgan": "^1.12.1",
+    "multer": "^2.0.2",
+    "otplib": "^13.5.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4"
+  }
+}

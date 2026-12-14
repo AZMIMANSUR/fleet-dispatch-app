@@ -1,0 +1,302 @@
+<%- include('partials/top') %>
+<% const st = trip.status; const steps = [['direncanakan','Rencana'],['teralokasi','Alokasi & dispatch'],['berangkat','Perjalanan'],['kembali','Tutup trip'],['ditutup','Selesai']];
+   const idx = steps.findIndex(function (s) { return s[0] === st; });
+   const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">'; %>
+<div class="head">
+  <div>
+    <div class="crumb"><a href="/perencanaan">Perencanaan</a> / <%= trip.pool_kode %> · <%= f.tglPendek(trip.tanggal) %></div>
+    <div class="inline"><h1 class="mono"><%= trip.no_trip %></h1><%- f.status(st) %></div>
+    <div class="muted"><%= trip.rute_kode %> · <%= trip.rute_nama %> · <%= trip.stops.length %> drop · <%= f.angka(trip.totalBerat) %> kg · <%= f.angka(trip.km_rencana) %> km rencana<%= trip.km_aktual ? ' · ' + f.angka(trip.km_aktual) + ' km aktual' : '' %></div>
+  </div>
+  <div class="inline">
+    <% if (['direncanakan','teralokasi'].includes(st) && can('PLANNING','hapus')) { %>
+    <form method="post" action="/trip/<%= trip.id %>/batal" data-confirm="Batalkan trip ini? Drop kembali ke perencanaan."><%- hidden %><button class="btn dng">Batalkan trip</button></form>
+    <% } %>
+  </div>
+</div>
+
+<div class="tabs" aria-label="Tahap trip">
+  <% steps.forEach(function (s, i) { %><span class="chip <%= i < idx ? 'ok' : i === idx ? 'info' : 'mute' %>"><%= i + 1 %>. <%= s[1] %></span><% }) %>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><span class="l">Unit</span><span class="v" style="font-size:18px"><%= trip.no_polisi || '—' %></span><span class="s"><%= trip.unit_jenis || 'Belum dialokasikan' %><%= trip.kapasitas_kg ? ' · ' + f.angka(trip.kapasitas_kg) + ' kg' : '' %></span></div>
+  <div class="kpi"><span class="l">Pengemudi</span><span class="v" style="font-size:18px"><%= trip.pengemudi || '—' %></span><span class="s mono"><%= trip.no_whatsapp || '' %></span></div>
+  <div class="kpi"><span class="l">Estimasi pendapatan</span><span class="v" style="font-size:18px"><%= f.rupiah(trip.pendapatan_est) %></span><span class="s">Biaya <%= f.rupiah(trip.biaya_est) %></span></div>
+  <div class="kpi"><span class="l">Estimasi margin</span><span class="v" style="font-size:18px"><%= f.rupiah(trip.pendapatan_est - trip.biaya_est) %></span><span class="s"><%= trip.pendapatan_est ? f.persen(100 * (trip.pendapatan_est - trip.biaya_est) / trip.pendapatan_est) : '—' %></span></div>
+  <% if (gps && st === 'berangkat') { %><div class="kpi"><span class="l">Posisi terakhir</span><span class="v" style="font-size:16px"><%= Number(gps.lat).toFixed(4) %>, <%= Number(gps.lng).toFixed(4) %></span><span class="s"><%= f.waktu(gps.waktu) %> · <%= gps.kecepatan %> km/jam</span></div><% } %>
+</div>
+
+<section class="card" id="stop">
+  <div class="ch"><h2>Drop &amp; serah terima</h2><span class="small muted"><%= trip.totalKoli %> koli · <%= f.angka(trip.totalVolume, 1) %> m³</span></div>
+  <div class="tw"><table>
+    <thead><tr><th>#</th><th>Penerima</th><th>Order · SA</th><th>Jendela</th><th>ETA / tiba</th><th class="r">Koli</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    <% trip.stops.forEach(function (s, i) { %>
+      <tr>
+        <td class="mono"><%= s.urutan %></td>
+        <td><b><%= s.nama_penerima %></b><span class="sub"><%= s.nama_zona || 'Di luar zona' %> · <%= s.alamat %></span><span class="sub"><%= s.pic_penerima %></span></td>
+        <td><a class="mono" href="/order/<%= s.order_id %>"><%= s.no_order %></a><span class="sub"><%= s.pelanggan %></span><span class="sub mono"><%= s.no_sa || 'SA belum terbit' %></span></td>
+        <td class="mono nowrap"><%= f.jam(s.jendela_mulai) %>–<%= f.jam(s.jendela_selesai) %></td>
+        <td class="nowrap small"><%= s.tiba ? 'Tiba ' + f.jam(s.tiba) : (s.eta ? 'ETA ' + f.jam(s.eta) : '—') %><%= s.selesai ? ' · selesai ' + f.jam(s.selesai) : '' %>
+          <% if (s.tiba_via === 'wa' || s.tiba_via === 'lokasi_wa') { %><span class="via-wa" title="Dicatat dari WhatsApp pengemudi"><%= s.tiba_via === 'lokasi_wa' ? 'via lokasi WA' : 'via WA' %></span><% } %>
+          <% if (s.tiba_lat) { %><a class="small" href="https://www.google.com/maps?q=<%= s.tiba_lat %>,<%= s.tiba_lng %>" target="_blank" rel="noopener">lihat titik</a><% } %></td>
+        <td class="r mono"><%= s.koli %><%= s.koli_terima !== null && s.koli_terima !== undefined && s.koli_terima !== s.koli ? ' → ' + s.koli_terima : '' %></td>
+        <td><%- f.status(s.status) %><% if (s.penerima) { %><span class="sub"><%= s.penerima %></span><% } %>
+          <% if (s.foto && s.foto.length) { %><div class="sa-foto">
+            <% s.foto.forEach(function (ft, i) { const url = '/trip/' + trip.id + '/pod-foto/' + ft.id; %><a href="<%= url %>" data-lightbox data-kind="img" data-title="Foto SA <%= s.no_sa || '' %> · <%= s.nama_penerima %><%= ft.sumber === 'wa' ? ' (dari WhatsApp pengemudi)' : '' %>" title="Lihat foto SA"><img src="<%= url %>" alt="Foto SA <%= s.no_sa || '' %>" loading="lazy"></a><% }) %>
+            <span class="sub">Foto SA<%= s.foto.some(function (x) { return x.sumber === 'wa'; }) ? ' · via WA' : '' %></span></div><% } %></td>
+        <td class="nowrap">
+          <% if (st === 'direncanakan' && can('PLANNING','ubah')) { %>
+            <form class="inl" method="post" action="/trip/<%= trip.id %>/stop/<%= s.id %>/geser"><%- hidden %><input type="hidden" name="arah" value="naik"><button class="btn sec sm" <%= i === 0 ? 'disabled' : '' %> aria-label="Naik">↑</button></form>
+            <form class="inl" method="post" action="/trip/<%= trip.id %>/stop/<%= s.id %>/geser"><%- hidden %><input type="hidden" name="arah" value="turun"><button class="btn sec sm" <%= i === trip.stops.length - 1 ? 'disabled' : '' %> aria-label="Turun">↓</button></form>
+            <form class="inl" method="post" action="/trip/<%= trip.id %>/stop/<%= s.id %>/hapus"><%- hidden %><button class="btn sec sm">Keluarkan</button></form>
+          <% } %>
+          <% if (['berangkat','kembali'].includes(st) && can('MONITORING','ubah') && ['menunggu','berikutnya'].includes(s.status)) { %>
+            <% if (!s.tiba) { %><form class="inl" method="post" action="/trip/<%= trip.id %>/stop/<%= s.id %>/tiba"><%- hidden %><button class="btn sec sm">Tiba</button></form>
+              <% if (waSimulasi && st === 'berangkat') { %><form class="inl" method="post" action="/trip/<%= trip.id %>/stop/<%= s.id %>/simulasi-tiba"><%- hidden %><button class="btn sec sm" title="Simulasi pengemudi membalas TIBA <%= s.urutan %> di WhatsApp">WA: TIBA <%= s.urutan %></button></form><% } %>
+            <% } %>
+            <button type="button" class="btn pri sm" data-pod-toggle="pod-<%= s.id %>" aria-expanded="false" aria-controls="pod-<%= s.id %>">Isi POD</button>
+          <% } %>
+        </td>
+      </tr>
+      <% if (['berangkat','kembali'].includes(st) && can('MONITORING','ubah') && ['menunggu','berikutnya'].includes(s.status)) { %>
+      <tr class="pod-row" id="pod-<%= s.id %>" hidden>
+        <td colspan="8">
+          <form method="post" action="/trip/<%= trip.id %>/stop/<%= s.id %>/pod?_csrf=<%= encodeURIComponent(csrf) %>" enctype="multipart/form-data" class="pod-form">
+            <%- hidden %>
+            <div class="pod-title"><b>POD · <%= s.urutan %>. <%= s.nama_penerima %></b><span class="small muted"><%= s.no_sa || '' %> · dikirim <%= s.koli %> koli · dari SA fisik bertanda tangan atau laporan pengemudi</span></div>
+            <div class="pod-grid">
+              <label>Koli diterima<input name="koli_terima" inputmode="numeric" value="<%= s.koli %>" required></label>
+              <label>Nama &amp; jabatan penerima<input name="penerima" required placeholder="Mis. Bpk Andi (gudang)"></label>
+              <label>Jenis catatan<select name="jenis"><option value="">Tidak ada</option><option value="kurang">Kurang</option><option value="rusak">Rusak</option><option value="tolak sebagian">Tolak sebagian</option><option value="salah kirim">Salah kirim</option></select></label>
+              <label>Keterangan<input name="catatan" placeholder="Opsional, mis. 2 dus penyok"></label>
+            </div>
+            <div class="stack" style="gap:6px"><span class="small muted">Foto SA bertanda tangan (opsional, maks. 3)</span>
+              <label class="file-pick"><input type="file" name="foto_sa" accept="image/jpeg,image/png,image/webp" multiple data-maxmb="<%= uploadMaxMb %>"><span>+ Unggah foto SA</span></label></div>
+            <div class="pod-foot">
+              <label class="cb"><input type="checkbox" name="ditolak" value="1"> Barang ditolak seluruhnya</label>
+              <span class="inline"><button type="button" class="btn sec sm" data-pod-toggle="pod-<%= s.id %>">Batal</button><button class="btn pri sm">Simpan POD</button></span>
+            </div>
+          </form>
+        </td>
+      </tr>
+      <% } %>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+
+<div class="row">
+  <div class="col full">
+    <% if (['direncanakan','teralokasi'].includes(st)) { %>
+    <section class="card pad stack" id="alokasi">
+      <h2>Alokasi unit &amp; pengemudi</h2>
+      <% if (can('ALOKASI','buat')) { %>
+      <form method="post" action="/trip/<%= trip.id %>/alokasi" class="stack">
+        <%- hidden %>
+        <label>Unit<select name="unit_id" required><option value="">Pilih unit</option>
+          <% units.forEach(function (u) { %><option value="<%= u.id %>" <%= u.problem ? 'disabled' : '' %> <%= trip.unit_id === u.id ? 'selected' : '' %>><%= u.no_polisi %> · <%= u.jenis %> · <%= f.angka(u.kapasitas_kg) %> kg<%= u.problem ? ' — ' + u.problem : '' %></option><% }) %>
+        </select></label>
+        <label>Pengemudi<select name="pengemudi_id" required><option value="">Pilih pengemudi</option>
+          <% drivers.forEach(function (d) { %><option value="<%= d.id %>" <%= d.problem ? 'disabled' : '' %> <%= trip.pengemudi_id === d.id ? 'selected' : '' %>><%= d.nama %> · SIM s.d. <%= f.tanggal(d.sim_berlaku) %><%= d.problem ? ' — ' + d.problem : '' %></option><% }) %>
+        </select></label>
+        <div class="hint">Unit dan pengemudi yang tidak memenuhi syarat (status, dokumen, kapasitas, SIM, bentrok jadwal) tidak bisa dipilih. Saat disimpan, detail order dikirim otomatis ke WhatsApp pengemudi.</div>
+        <div><button class="btn pri"><%= st === 'teralokasi' ? 'Ubah alokasi & kirim revisi' : 'Simpan alokasi & kirim WhatsApp' %></button></div>
+      </form>
+      <% } else { %><div class="muted">Anda tidak punya hak alokasi.</div><% } %>
+    </section>
+    <% } %>
+
+    <% if (st === 'teralokasi') { %>
+    <section class="card pad stack" id="dispatch">
+      <h2>Dispatch</h2>
+      <% ready.checks.forEach(function (c) { %><div class="kv"><span><%= c.label %></span><span class="chip <%= c.ok ? 'ok' : 'warn' %>"><%= c.detail %></span></div><% }) %>
+      <div class="inline">
+        <% if (can('DISPATCH','buat')) { %><form class="inl" method="post" action="/trip/<%= trip.id %>/dokumen"><%- hidden %><button class="btn sec">Terbitkan SPK &amp; SA</button></form><% } %>
+        <% if (can('DISPATCH','ubah')) { %><form class="inl" method="post" action="/trip/<%= trip.id %>/gate-out" data-confirm="Catat unit keluar pool sekarang?"><%- hidden %><button class="btn pri" <%= ready.ready ? '' : 'disabled' %>>Gate out</button></form><% } %>
+      </div>
+      <% if (!ready.p2h || ready.p2h.hasil !== 'layak') { %>
+      <% if (can('DISPATCH','buat')) { %>
+      <details <%= ready.p2h ? '' : 'open' %>><summary><b>Input P2H</b> <span class="hint">(pemeriksaan harian sebelum berangkat)</span></summary>
+        <form method="post" action="/trip/<%= trip.id %>/p2h" class="stack" style="margin-top:10px">
+          <%- hidden %>
+          <label>Odometer (km)<input name="odometer" inputmode="numeric" value="<%= trip.unit_odometer %>" required></label>
+          <% p2hDef.forEach(function (it, i) { %>
+            <div class="kv"><span><%= it[0] %><%- it[1] ? ' <span class="chip warn">kritis</span>' : '' %></span>
+              <span class="inline"><label class="cb"><input type="radio" name="item_<%= i %>" value="baik" checked> Baik</label><label class="cb"><input type="radio" name="item_<%= i %>" value="temuan"> Temuan</label></span></div>
+          <% }) %>
+          <div><button class="btn pri">Simpan P2H</button></div>
+        </form>
+      </details>
+      <% } %>
+      <% } %>
+      <% if (p2hItems.length) { %><div class="small muted">P2H terakhir <%= f.waktu(ready.p2h.waktu) %> · odometer <%= f.angka(ready.p2h.odometer) %> · <%= p2hItems.filter(function (x) { return x.hasil === 'temuan'; }).length %> temuan</div><% } %>
+    </section>
+    <% } %>
+
+    <% if (spk.length) { %>
+    <section class="card pad stack">
+      <h2>SPK per order</h2>
+      <% spk.forEach(function (s) { %><div class="kv"><span><b class="mono"><%= s.no_spk %></b> · <%= s.pelanggan %> <span class="mono small"><%= s.no_order %></span></span><a class="small" href="/trip/<%= trip.id %>/cetak/<%= s.id %>" target="_blank" rel="noopener">Cetak SPK + SA</a></div><% }) %>
+    </section>
+    <% } %>
+
+    <% if (['teralokasi','berangkat','kembali','ditutup'].includes(st)) { %>
+    <section class="card pad stack" id="uangjalan">
+      <div class="inline" style="justify-content:space-between"><h2>Uang jalan</h2><%- ready.uj ? f.status(ready.uj.status) : '' %></div>
+      <% if (!ready.uj) { %>
+        <div class="muted">Belum disiapkan. Nominal standar dihitung dari km rencana, jumlah drop, dan tol.</div>
+        <% if (can('DISPATCH','buat') && st === 'teralokasi') { %><form method="post" action="/trip/<%= trip.id %>/uang-jalan/siapkan"><%- hidden %><button class="btn sec">Siapkan uang jalan</button></form><% } %>
+      <% } else if (st === 'kembali' && ['cair','dipertanggungjawabkan'].includes(ready.uj.status) && can('TUTUP_TRIP','ubah')) { %>
+        <form method="post" action="/trip/<%= trip.id %>/pertanggungjawaban?_csrf=<%= encodeURIComponent(csrf) %>" enctype="multipart/form-data" class="stack" id="tutup">
+          <%- hidden %>
+          <table class="uj-pj uj-tbl"><thead><tr><th>Pos</th><th class="r">Diberikan</th><th>Aktual</th><th>Bukti transaksi</th></tr></thead><tbody>
+          <% ujItems.forEach(function (it) { %>
+            <tr><td><%= it.pos %><span class="sub"><%= it.dasar.replace('_', ' ') %></span></td><td class="r mono"><%= f.rupiah(it.nominal_standar) %></td>
+              <td><input name="aktual_<%= it.id %>" inputmode="numeric" value="<%= it.nominal_aktual !== null ? it.nominal_aktual : it.nominal_standar %>" style="width:100%;max-width:180px"></td>
+              <td><div class="stack" style="gap:8px">
+                <input name="bukti_<%= it.id %>" value="<%= it.bukti_url || '' %>" placeholder="<%= it.dasar === 'borongan' ? 'No. nota (tidak wajib)' : 'No. nota' %>" aria-label="Nomor nota <%= it.pos %>">
+                <%- include('partials/bukti_list', { files: it.files, tripId: trip.id, hapus: true }) %>
+                <label class="file-pick"><input type="file" name="file_<%= it.id %>" accept="<%= uploadAccept %>" multiple data-maxmb="<%= uploadMaxMb %>"><span>+ Unggah foto / PDF</span></label>
+              </div></td></tr>
+          <% }) %>
+          </tbody></table>
+          <div class="hint">Foto nota, struk tol, atau karcis parkir. JPG, PNG, WEBP, atau PDF, maks. <%= uploadMaxMb %> MB per file. Pos selain borongan wajib punya foto bukti atau nomor nota.</div>
+          <div><button class="btn sec">Simpan pertanggungjawaban</button></div>
+        </form>
+      <% } else { %>
+        <form method="post" action="/trip/<%= trip.id %>/uang-jalan/nominal" class="stack">
+          <%- hidden %>
+          <table class="uj-tbl"><thead><tr><th>Pos</th><th class="r">Standar</th><th class="r">Aktual</th><th>Bukti</th></tr></thead><tbody>
+          <% ujItems.forEach(function (it) { %>
+            <tr><td><%= it.pos %><span class="sub"><%= it.dasar.replace('_', ' ') %></span></td>
+              <td class="r"><% if (ready.uj.status === 'belum_cair' && can('DISPATCH','ubah')) { %><input name="nominal_<%= it.id %>" value="<%= it.nominal_standar %>" inputmode="numeric" style="width:100%;max-width:180px;text-align:right"><% } else { %><span class="mono"><%= f.rupiah(it.nominal_standar) %></span><% } %></td>
+              <td class="r mono"><%= f.rupiah(it.nominal_aktual) %></td><td class="small"><%= it.bukti_url || (it.files.length ? '' : '—') %><%- include('partials/bukti_list', { files: it.files, tripId: trip.id, hapus: false }) %></td></tr>
+          <% }) %>
+            <tr><td><b>Total</b></td><td class="r mono"><b><%= f.rupiah(ready.uj.total_cair) %></b></td><td class="r mono"><b><%= f.rupiah(ready.uj.total_aktual) %></b></td><td class="small"><%= ready.uj.selisih === null ? '' : Number(ready.uj.selisih) > 0 ? 'Sisa ' + f.rupiah(ready.uj.selisih) + ' dikembalikan pengemudi' : Number(ready.uj.selisih) < 0 ? 'Kurang ' + f.rupiah(-ready.uj.selisih) + ' diganti ke pengemudi' : 'Pas' %></td></tr>
+          </tbody></table>
+          <% if (buktiSelisih.length && st !== 'kembali') { %><div class="stack" style="gap:6px"><span class="small muted">Bukti penyelesaian selisih</span><%- include('partials/bukti_list', { files: buktiSelisih, tripId: trip.id, hapus: false }) %></div><% } %>
+          <% if (ready.uj.status === 'belum_cair' && can('DISPATCH','ubah')) { %>
+            <label style="max-width:200px">Metode<select name="metode"><option value="tunai" <%= ready.uj.metode === 'tunai' ? 'selected' : '' %>>Tunai</option><option value="transfer" <%= ready.uj.metode === 'transfer' ? 'selected' : '' %>>Transfer</option></select></label>
+            <div><button class="btn sec">Simpan rincian</button></div>
+          <% } %>
+        </form>
+        <div class="inline">
+          <% if (ready.uj.status === 'belum_cair' && can('DISPATCH','setujui')) { %><form method="post" action="/trip/<%= trip.id %>/uang-jalan/setujui"><%- hidden %><button class="btn pri">Setujui uang jalan</button></form><% } %>
+          <% if (ready.uj.status === 'disetujui' && can('DISPATCH','ubah')) { %><form method="post" action="/trip/<%= trip.id %>/uang-jalan/cair"><%- hidden %><button class="btn pri">Catat pencairan (<%= ready.uj.metode %>)</button></form><% } %>
+        </div>
+      <% } %>
+    </section>
+    <% } %>
+
+    <% if (st === 'berangkat' || exceptions.length) { %>
+    <section class="card pad stack" id="exception">
+      <h2>Exception</h2>
+      <% exceptions.forEach(function (e) { %>
+        <div class="stack" style="gap:6px;border-bottom:1px solid var(--line2);padding-bottom:10px">
+          <div class="inline" style="justify-content:space-between"><b><%= e.jenis.replace(/_/g, ' ') %></b><span class="inline"><span class="chip mute">Level <%= e.level %></span><%- f.status(e.status) %></span></div>
+          <div class="small" style="white-space:pre-line"><%= e.keterangan %></div>
+          <div class="small muted"><%= f.waktu(e.dibuat) %><%= e.selesai ? ' · selesai ' + f.waktu(e.selesai) : '' %></div>
+          <% if (e.status !== 'selesai' && can('MONITORING','ubah')) { %>
+          <form method="post" action="/trip/<%= trip.id %>/exception/<%= e.id %>" class="inline"><%- hidden %>
+            <input name="catatan" placeholder="Tindakan" style="flex:1;min-width:160px">
+            <select name="level" style="width:auto"><option value="">Level</option><option value="2">Eskalasi ke 2</option><option value="3">Eskalasi ke 3</option></select>
+            <button class="btn sec sm" name="status" value="ditangani">Ditangani</button><button class="btn pri sm" name="status" value="selesai">Selesai</button>
+          </form>
+          <% } %>
+        </div>
+      <% }) %>
+      <% if (st === 'berangkat' && can('MONITORING','buat')) { %>
+      <form method="post" action="/trip/<%= trip.id %>/exception" class="grid2"><%- hidden %>
+        <label>Jenis<select name="jenis"><option value="terlambat">Terlambat</option><option value="mogok">Mogok / kerusakan</option><option value="berhenti_tidak_terjadwal">Berhenti tidak terjadwal</option><option value="penerima_tidak_ada">Penerima tidak ada</option><option value="kecelakaan">Kecelakaan</option><option value="lainnya">Lainnya</option></select></label>
+        <label>Level<select name="level"><option value="1">1 · dispatcher</option><option value="2">2 · supervisor</option><option value="3">3 · manajer</option></select></label>
+        <label style="grid-column:1/-1">Keterangan<input name="keterangan" required></label>
+        <div><button class="btn sec">Catat exception</button></div>
+      </form>
+      <% } %>
+    </section>
+    <% } %>
+
+    <% if (st === 'berangkat' && can('MONITORING','ubah')) { %>
+    <section class="card pad stack">
+      <h2>Kembali ke pool</h2>
+      <form method="post" action="/trip/<%= trip.id %>/kembali" class="inline"><%- hidden %>
+        <label style="flex:1">Odometer akhir (km)<input name="odometer" inputmode="numeric" placeholder="≥ <%= f.angka(trip.odometer_awal) %>" required></label>
+        <button class="btn pri" style="align-self:flex-end">Catat kembali</button>
+      </form>
+      <div class="hint">Semua drop harus sudah ada POD atau ditandai gagal.</div>
+    </section>
+    <% } %>
+
+    <% if (st === 'kembali') { %>
+    <section class="card pad stack">
+      <h2>Tutup trip</h2>
+      <% const uj = ready.uj; const sel = uj && uj.selisih !== null ? Number(uj.selisih) : null; const perluSettle = sel !== null && sel !== 0 && !uj.selisih_selesai_at; %>
+      <div class="kv"><span>POD lengkap</span><span class="chip <%= trip.stops.every(function (s) { return s.sa_status && s.sa_status !== 'terbit'; }) ? 'ok' : 'warn' %>"><%= trip.stops.filter(function (s) { return s.sa_status && s.sa_status !== 'terbit'; }).length %>/<%= trip.stops.length %></span></div>
+      <div class="kv"><span>Berita acara</span><span><%= ba.length %></span></div>
+      <div class="kv"><span>Uang jalan</span><span><%- uj ? f.status(uj.status) : '—' %></span></div>
+      <div class="kv"><span>Km aktual</span><span class="mono"><%= f.angka(trip.km_aktual) %> km</span></div>
+      <% if (uj && uj.status === 'dipertanggungjawabkan') { %>
+        <div class="kv"><span>Diberikan · aktual</span><span class="mono"><%= f.rupiah(uj.total_cair) %> · <%= f.rupiah(uj.total_aktual) %></span></div>
+        <% if (sel === 0) { %>
+          <div class="note ok">Tidak ada selisih uang jalan.</div>
+        <% } else if (uj.selisih_selesai_at) { %>
+          <div class="note ok"><span><%= sel > 0 ? 'Pengemudi sudah mengembalikan sisa ' : 'Kekurangan sudah diganti ke pengemudi ' %><b class="mono"><%= f.rupiah(Math.abs(sel)) %></b> · <%= uj.selisih_metode.replace('_', ' ') %> · <%= f.waktu(uj.selisih_selesai_at) %></span></div>
+          <% const bolehUbahBukti = can('TUTUP_TRIP','setujui'); %>
+          <form method="post" action="/trip/<%= trip.id %>/selisih/bukti?_csrf=<%= encodeURIComponent(csrf) %>" enctype="multipart/form-data" class="stack" style="gap:8px"><%- hidden %>
+            <span class="small muted">Bukti <%= sel > 0 ? 'setor / transfer dari pengemudi' : 'bayar / transfer ke pengemudi' %></span>
+            <%- include('partials/bukti_list', { files: buktiSelisih, tripId: trip.id, hapus: bolehUbahBukti }) %>
+            <% if (!buktiSelisih.length) { %><div class="small <%= uj.selisih_metode === 'transfer' ? 'bad-text' : 'muted' %>"><%= uj.selisih_metode === 'transfer' ? 'Belum ada bukti transfer. Unggah dulu sebelum menutup trip.' : 'Belum ada file bukti.' %></div><% } %>
+            <% if (bolehUbahBukti) { %>
+              <label class="file-pick"><input type="file" name="file_selisih" accept="<%= uploadAccept %>" multiple data-maxmb="<%= uploadMaxMb %>" data-autoshow-submit><span>+ Unggah foto / PDF</span></label>
+              <div class="pick-submit" hidden><button class="btn sec sm">Simpan file bukti</button></div>
+            <% } %>
+          </form>
+        <% } else { %>
+          <div class="note <%= sel > 0 ? 'warn' : 'info' %>">
+            <span><% if (sel > 0) { %>Aktual lebih kecil: <b>pengemudi mengembalikan sisa <span class="mono"><%= f.rupiah(sel) %></span></b> ke kasir.<% } else { %>Aktual lebih besar: <b>perusahaan mengganti kekurangan <span class="mono"><%= f.rupiah(-sel) %></span></b> ke pengemudi.<% } %></span>
+          </div>
+          <% if (can('TUTUP_TRIP','setujui')) { %>
+          <form method="post" action="/trip/<%= trip.id %>/selisih?_csrf=<%= encodeURIComponent(csrf) %>" enctype="multipart/form-data" class="stack"><%- hidden %>
+            <div class="grid2">
+              <label>Metode<select name="metode" required><option value="">Pilih metode</option><option value="tunai">Tunai</option><option value="transfer">Transfer</option><% if (sel > 0) { %><option value="potong_gaji">Potong gaji / upah</option><% } %></select></label>
+              <label>Catatan<input name="catatan" placeholder="<%= sel > 0 ? 'No. bukti setor' : 'No. bukti bayar' %>"></label>
+            </div>
+            <div class="stack" style="gap:6px"><span class="small muted">Bukti <%= sel > 0 ? 'setor / transfer dari pengemudi' : 'bayar / transfer ke pengemudi' %></span>
+              <label class="file-pick"><input type="file" name="file_selisih" accept="<%= uploadAccept %>" multiple data-maxmb="<%= uploadMaxMb %>"><span>+ Unggah foto / PDF</span></label></div>
+            <div class="hint">Wajib untuk metode transfer. Untuk potong gaji, lampirkan persetujuan tertulis pengemudi.</div>
+            <div><button class="btn pri"><%= sel > 0 ? 'Catat pengembalian dari pengemudi' : 'Catat penggantian ke pengemudi' %></button></div>
+          </form>
+          <% } %>
+        <% } %>
+      <% } %>
+      <% if (can('TUTUP_TRIP','setujui')) { %><form method="post" action="/trip/<%= trip.id %>/tutup" data-confirm="Tutup trip ini?"><%- hidden %><button class="btn pri" <%= uj && uj.status === 'dipertanggungjawabkan' && !perluSettle ? '' : 'disabled' %>>Tutup trip</button></form><% } %>
+      <% if (perluSettle) { %><div class="hint">Trip bisa ditutup setelah selisih uang jalan diselesaikan.</div><% } %>
+    </section>
+    <% } %>
+
+    <% if (ba.length) { %>
+    <section class="card pad stack"><h2>Berita acara</h2>
+      <% ba.forEach(function (b) { %><div class="kv"><span><b class="mono"><%= b.no_sa %></b> · <%= b.jenis %><br><span class="small"><%= b.keterangan %></span></span><span class="small"><%= f.waktu(b.created_at) %></span></div><% }) %>
+    </section>
+    <% } %>
+
+    <% if (waLog.length) { %>
+    <section class="card pad stack" id="wa">
+      <h2>WhatsApp ke pengemudi</h2>
+      <% waLog.forEach(function (n) { %>
+        <div class="stack" style="gap:4px;border-bottom:1px solid var(--line2);padding-bottom:8px">
+          <div class="inline" style="justify-content:space-between"><span><b><%= n.jenis %></b> · <%= n.nama %> <span class="mono small"><%= n.tujuan %></span></span><%- f.status(n.status) %></div>
+          <div class="small muted">Kirim <%= f.waktu(n.waktu_kirim) %><%= n.waktu_baca ? ' · dibaca ' + f.waktu(n.waktu_baca) : '' %><%= n.balasan ? ' · balasan "' + n.balasan + '"' : '' %></div>
+          <% if (waSimulasi && st === 'teralokasi' && ['terkirim','dibaca'].includes(n.status) && can('ALOKASI','ubah')) { %>
+          <form method="post" action="/trip/<%= trip.id %>/wa/<%= n.id %>/simulasi" class="inline"><%- hidden %><span class="hint">Simulasi gateway:</span><button class="btn sec sm" name="status" value="dibaca">Dibaca</button><button class="btn sec sm" name="status" value="dikonfirmasi">Balas SIAP</button></form>
+          <% } %>
+        </div>
+      <% }) %>
+      <% if (st === 'teralokasi' && can('ALOKASI','ubah')) { %><form method="post" action="/trip/<%= trip.id %>/wa/kirim-ulang"><%- hidden %><button class="btn sec sm">Kirim ulang penugasan</button></form><% } %>
+    </section>
+    <% } %>
+  </div>
+</div>
+<%- include('partials/bottom') %>

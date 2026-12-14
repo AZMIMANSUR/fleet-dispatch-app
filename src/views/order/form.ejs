@@ -1,0 +1,66 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb"><a href="/order">Order masuk</a></div><h1><%= title %></h1></div></div>
+<form method="post" action="<%= o.id ? '/order/' + o.id : '/order' %>" class="stack" style="gap:18px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <section class="card pad stack">
+    <h2>Data order</h2>
+    <div class="form-group">
+      <div class="form-sub">Pelanggan</div>
+      <div class="form-grid3">
+        <label>Tipe order
+          <select name="tipe" data-toggle-target="kontrak"><option value="biasa" <%= o.tipe !== 'dedicated' ? 'selected' : '' %>>Biasa</option><option value="dedicated" <%= o.tipe === 'dedicated' ? 'selected' : '' %>>Dedicated (kontrak)</option></select></label>
+        <label data-toggle="kontrak" data-when="dedicated" data-mode="disable">Kontrak
+          <select name="kontrak_id" <%= o.tipe === 'dedicated' ? 'required' : 'disabled' %>><option value=""><%= o.tipe === 'dedicated' ? 'Pilih kontrak' : '— hanya untuk dedicated' %></option><% kontrak.forEach(function (k) { %><option value="<%= k.id %>" data-pelanggan="<%= k.pelanggan_id %>" data-pool="<%= k.pool_id %>" <%= Number(o.kontrak_id) === k.id ? 'selected' : '' %>><%= k.nomor %> · <%= k.pelanggan %></option><% }) %></select></label>
+        <label>Pelanggan
+          <select name="pelanggan_id" required><option value="">Pilih pelanggan</option><% pelanggan.forEach(function (c) { %><option value="<%= c.id %>" <%= Number(o.pelanggan_id) === c.id ? 'selected' : '' %>><%= c.nama %></option><% }) %></select></label>
+      </div>
+    </div>
+    <div class="form-group">
+      <div class="form-sub">Jadwal muat</div>
+      <div class="form-grid3">
+        <label>Pool
+          <select name="pool_id" required><% poolOptions.forEach(function (p) { %><option value="<%= p.id %>" <%= Number(o.pool_id) === p.id ? 'selected' : '' %>><%= p.kode %> · <%= p.nama %></option><% }) %></select></label>
+        <label>Tanggal muat<input type="date" name="jadwal_tgl" value="<%= o.jadwal_tgl %>" required></label>
+        <label>Jam muat<input type="time" name="jadwal_jam" value="<%= o.jadwal_jam %>"></label>
+      </div>
+    </div>
+    <div class="form-group">
+      <div class="form-sub">Muatan</div>
+      <div class="form-grid3">
+        <label>Jenis kendaraan<select name="jenis_kendaraan"><% jenisKendaraan.forEach(function (j) { %><option <%= o.jenis_kendaraan === j ? 'selected' : '' %>><%= j %></option><% }) %></select></label>
+        <label>Jenis barang<input name="jenis_barang" value="<%= o.jenis_barang || '' %>" placeholder="Mis. makanan kemasan" required></label>
+        <label>No. PO / referensi<input name="no_po" value="<%= o.no_po || '' %>"></label>
+      </div>
+    </div>
+    <div class="form-group">
+      <div class="form-sub">Lokasi &amp; catatan</div>
+      <div class="form-grid3">
+        <label>Lokasi muat<input name="lokasi_muat" value="<%= o.lokasi_muat || '' %>" placeholder="Nama gudang dan alamat" required></label>
+        <label class="span2">Catatan<input name="catatan" value="<%= (o.catatan || '').replace(/\n/g, ' ') %>" placeholder="Opsional, mis. akses lokasi"></label>
+      </div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="ch"><h2>Drop point</h2><span class="small muted">Lokasi: koordinat "lat,lng" atau tempel link Google Maps. Zona dan tarif drop terisi otomatis.</span></div>
+    <div class="tw"><table>
+      <thead><tr><th>Penerima</th><th>Alamat</th><th>Lokasi</th><th>PIC & telepon</th><th>Jendela</th><th>Koli</th><th>Berat kg</th><th>m³</th></tr></thead>
+      <tbody>
+      <% const rows = drops.concat(Array(Math.max(3, 6 - drops.length)).fill({})); rows.forEach(function (d) { %>
+        <tr>
+          <td><input name="drop_nama" value="<%= d.nama_penerima || '' %>" style="min-width:150px"></td>
+          <td><input name="drop_alamat" value="<%= d.alamat || '' %>" style="min-width:180px"></td>
+          <td><input name="drop_lokasi" value="<%= d.lokasi_input || '' %>" placeholder="-6.24,107.01" style="min-width:150px"></td>
+          <td><input name="drop_pic" value="<%= d.pic_penerima || '' %>" style="min-width:150px"></td>
+          <td class="nowrap"><input type="time" name="drop_mulai" value="<%= d.jendela_mulai ? f.jam(d.jendela_mulai) : '08:00' %>" style="width:100px"> <input type="time" name="drop_selesai" value="<%= d.jendela_selesai ? f.jam(d.jendela_selesai) : '12:00' %>" style="width:100px"></td>
+          <td><input name="drop_koli" inputmode="numeric" value="<%= d.koli || '' %>" style="width:70px"></td>
+          <td><input name="drop_berat" inputmode="decimal" value="<%= d.berat_kg || '' %>" style="width:90px"></td>
+          <td><input name="drop_volume" inputmode="decimal" value="<%= d.volume_m3 || '' %>" style="width:70px"></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+    <div class="small muted" style="padding:10px 18px">Baris dengan nama penerima kosong diabaikan.</div>
+  </section>
+  <div class="inline"><button class="btn pri" type="submit">Simpan order</button><a class="btn sec" href="<%= o.id ? '/order/' + o.id : '/order' %>">Batal</a></div>
+</form>
+<%- include('../partials/bottom') %>

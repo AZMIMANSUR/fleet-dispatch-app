@@ -1,0 +1,12 @@
+<% if (locals.user && locals.nav) { %>
+<%- include('partials/top') %>
+<div class="card pad stack" style="max-width:640px">
+  <h1><%= title %></h1>
+  <p class="muted" style="margin:0"><%= message %></p>
+  <div><a class="btn sec" href="/">Kembali ke dashboard</a></div>
+</div>
+<%- include('partials/bottom') %>
+<% } else { %>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><%= title %> · Armada</title><link rel="stylesheet" href="/static/css/app.css?v=<%= assetVer %>"></head>
+<body><div class="auth"><main><div class="box"><h1><%= title %></h1><p class="muted"><%= message %></p><a class="btn pri" href="/login">Ke halaman masuk</a></div></main></div></body></html>
+<% } %>

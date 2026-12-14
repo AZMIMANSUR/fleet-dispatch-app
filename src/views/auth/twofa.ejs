@@ -1,0 +1,25 @@
+<%- include('_shell_top') %>
+<div class="stack" style="gap:6px">
+  <h2 style="font-size:22px">Verifikasi dua langkah</h2>
+  <% if (factor.jenis === 'totp') { %>
+  <div class="muted">Masukkan 6 digit kode dari aplikasi authenticator Anda.</div>
+  <% } else { %>
+  <div class="muted">Masukkan 6 digit kode yang dikirim ke WhatsApp <span class="mono"><%= phone %></span>.</div>
+  <% } %>
+</div>
+<% if (error) { %><div class="note bad" role="alert"><%= error %></div><% } %>
+<% if (devCode) { %><div class="note warn">Mode pengembangan: kode = <b class="mono"><%= devCode %></b> (matikan DEV_SHOW_OTP di produksi).</div><% } %>
+<form method="post" action="/login/2fa" class="stack" style="gap:16px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label>Kode verifikasi<input class="otp" name="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required autofocus></label>
+  <% if (locals.ingatHari !== 0) { %><label class="cb"><input type="checkbox" name="ingat" value="1"> Ingat perangkat ini<%= locals.ingatHari ? ' selama ' + ingatHari + ' hari' : '' %></label><% } %>
+  <button class="btn pri" type="submit" style="min-height:46px">Verifikasi</button>
+</form>
+<% if (factor.jenis === 'whatsapp') { %>
+<form method="post" action="/login/2fa/kirim-ulang">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <button class="btn sec" type="submit" style="width:100%">Kirim ulang kode via WhatsApp</button>
+</form>
+<% } %>
+<a class="small" href="/login">Ganti akun</a>
+<%- include('_shell_bottom') %>

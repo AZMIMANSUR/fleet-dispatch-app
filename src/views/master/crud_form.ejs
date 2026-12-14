@@ -1,0 +1,95 @@
+<%- include('../partials/top') %>
+<% const isNew = !row.id; const editable = isNew ? can(e.modul, 'buat') : can(e.modul, 'ubah'); const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">'; %>
+<div class="head">
+  <div><div class="crumb"><a href="/master/<%= key %>"><%= e.title %></a></div><h1><%= isNew ? 'Tambah ' + e.single : (row.no_polisi || row.nama || row.kode) %></h1></div>
+  <% if (!isNew && can(e.modul, 'hapus')) { %><form method="post" action="/master/<%= key %>/<%= row.id %>/hapus" data-confirm="Hapus data ini? Data yang sudah dipakai transaksi tidak bisa dihapus."><%- hidden %><button class="btn dng">Hapus</button></form><% } %>
+</div>
+<div class="row">
+  <form class="card pad stack col2" method="post" action="/master/<%= key %><%= isNew ? '' : '/' + row.id %>">
+    <%- hidden %>
+    <div class="grid2">
+    <% fields.forEach(function (fd) { const v = row[fd.name]; %>
+      <label style="<%= fd.type === 'textarea' ? 'grid-column:1/-1' : '' %>"><%= fd.label %>
+        <% if (fd.type === 'select') { %>
+          <select name="<%= fd.name %>" <%= fd.required ? 'required' : '' %> <%= editable ? '' : 'disabled' %>><% fd.opts.forEach(function (o) { %><option value="<%= o[0] %>" <%= String(v) === String(o[0]) ? 'selected' : '' %>><%= o[1] %></option><% }) %></select>
+        <% } else if (fd.type === 'textarea') { %>
+          <textarea name="<%= fd.name %>" rows="3" <%= fd.required ? 'required' : '' %> <%= editable ? '' : 'readonly' %>><%= v || '' %></textarea>
+        <% } else { %>
+          <input name="<%= fd.name %>" type="<%= fd.type === 'number' ? 'text' : (fd.type || 'text') %>" <%= fd.type === 'number' ? 'inputmode=decimal' : '' %> value="<%= v === null || v === undefined ? '' : v %>" <%= fd.required ? 'required' : '' %> <%= editable ? '' : 'readonly' %>>
+        <% } %>
+        <% if (fd.help) { %><span class="hint"><%= fd.help %></span><% } %>
+      </label>
+    <% }) %>
+    </div>
+    <% if (editable) { %><div class="inline"><button class="btn pri">Simpan</button><a class="btn sec" href="/master/<%= key %>">Kembali</a></div><% } %>
+  </form>
+  <div class="col">
+    <% if (extra && extra.foto) { const ubahFoto = can('UNIT','ubah'); const label = Object.fromEntries(extra.FOTO_SISI); %>
+    <section class="card pad stack" id="foto">
+      <div class="inline" style="justify-content:space-between"><h2>Foto unit</h2><span class="small muted"><%= extra.foto.length %>/12 foto</span></div>
+      <% if (!extra.foto.length) { %><div class="foto-empty">Belum ada foto. Unggah foto depan, samping, belakang, kabin, dan bak supaya unit mudah dikenali dan kondisinya tercatat.</div><% } %>
+      <div class="foto-grid">
+      <% extra.foto.forEach(function (ft, i) { const url = '/master/unit/' + row.id + '/foto/' + ft.id; const judul = label[ft.sisi] + (ft.keterangan ? ' · ' + ft.keterangan : ''); %>
+        <figure class="foto-item <%= ft.utama ? 'utama' : '' %>">
+          <a href="<%= url %>" data-lightbox data-kind="img" data-title="<%= judul %>" title="Lihat <%= judul %>"><img src="<%= url %>" alt="<%= judul %>" loading="lazy"></a>
+          <% if (ft.utama) { %><span class="foto-badge">Utama</span><% } %>
+          <figcaption><b><%= label[ft.sisi] %></b><% if (ft.keterangan) { %><span><%= ft.keterangan %></span><% } %><span class="sub"><%= f.tanggal(ft.diunggah_at) %></span></figcaption>
+          <% if (ubahFoto) { %>
+          <div class="foto-act">
+            <% if (!ft.utama) { %><form method="post" action="<%= url %>/utama"><%- hidden %><button class="linkbtn neutral">Jadikan utama</button></form><% } %>
+            <form method="post" action="<%= url %>/hapus" data-confirm="Hapus foto <%= label[ft.sisi].toLowerCase() %> ini?"><%- hidden %><button class="linkbtn">Hapus</button></form>
+          </div>
+          <% } %>
+        </figure>
+      <% }) %>
+      </div>
+      <% if (ubahFoto && extra.foto.length < 12) { %>
+      <form method="post" action="/master/unit/<%= row.id %>/foto?_csrf=<%= encodeURIComponent(csrf) %>" enctype="multipart/form-data" class="stack foto-upload"><%- hidden %>
+        <div class="grid2">
+          <label>Sisi / bagian<select name="sisi"><% extra.FOTO_SISI.forEach(function (o) { %><option value="<%= o[0] %>"><%= o[1] %></option><% }) %></select></label>
+          <label>Keterangan<input name="keterangan" maxlength="150" placeholder="Opsional, mis. lecet pintu kiri"></label>
+        </div>
+        <label class="file-pick"><input type="file" name="foto" accept="<%= extra.fotoAccept %>" multiple data-maxmb="<%= extra.fotoMaxMb %>" data-autoshow-submit><span>+ Pilih foto</span></label>
+        <div class="pick-submit" hidden><button class="btn pri sm">Unggah foto</button></div>
+        <span class="hint">JPG, PNG, atau WEBP, maks. <%= extra.fotoMaxMb %> MB per foto. Foto pertama otomatis jadi foto utama.</span>
+      </form>
+      <% } %>
+    </section>
+    <% } %>
+    <% if (extra && extra.dokumen) { %>
+    <form class="card pad stack" method="post" action="/master/unit/<%= row.id %>/dokumen">
+      <%- hidden %>
+      <h2>Dokumen kendaraan</h2>
+      <table><thead><tr><th>Jenis</th><th>Nomor</th><th>Berlaku s.d.</th></tr></thead><tbody>
+      <% extra.dokumen.forEach(function (d) { const lewat = d.berlaku_sampai < f.isoDate(new Date()); %>
+        <tr><td><input type="hidden" name="dok_id" value="<%= d.id %>"><input type="hidden" name="dok_jenis" value="<%= d.jenis %>"><b><%= d.jenis %></b><%- lewat ? ' <span class="chip bad">Mati</span>' : '' %></td>
+          <td><input name="dok_nomor" value="<%= d.nomor %>"></td><td><input type="date" name="dok_berlaku" value="<%= d.berlaku_sampai %>"></td></tr>
+      <% }) %>
+        <tr><td><input type="hidden" name="dok_id" value="baru"><select name="dok_jenis"><option value="">Tambah…</option><option>STNK</option><option>KIR</option><option>Pajak</option><option>Asuransi</option></select></td><td><input name="dok_nomor"></td><td><input type="date" name="dok_berlaku"></td></tr>
+      </tbody></table>
+      <span class="hint">Unit dengan dokumen lewat masa berlaku otomatis diblokir dan tidak bisa dialokasikan.</span>
+      <% if (can('UNIT','ubah')) { %><div><button class="btn sec">Simpan dokumen</button></div><% } %>
+    </form>
+    <% } %>
+    <% if (key === 'pengemudi' && row.id && can('PENGEMUDI','ubah')) { %>
+    <section class="card pad stack"><h2>Aplikasi pengemudi</h2>
+      <div class="kv"><span>Perangkat terdaftar</span><span><%= row.perangkat_id || 'Belum ada' %></span></div>
+      <div class="kv"><span>PIN</span><span><%= row.pin_hash ? 'Sudah dibuat' : 'Belum' %></span></div>
+      <form method="post" action="/master/pengemudi/<%= row.id %>/reset-perangkat" data-confirm="Reset perangkat dan PIN pengemudi ini?"><%- hidden %><button class="btn sec">Reset perangkat &amp; PIN</button></form>
+    </section>
+    <% } %>
+    <% if (extra && extra.trips) { %>
+    <section class="card pad stack"><h2>Trip terakhir</h2>
+      <% if (!extra.trips.length) { %><div class="muted">Belum ada.</div><% } %>
+      <% extra.trips.forEach(function (t) { %><div class="kv"><span><a class="mono" href="/trip/<%= t.id %>"><%= t.no_trip %></a> · <%= f.tanggal(t.tanggal) %></span><%- f.status(t.status) %></div><% }) %>
+    </section>
+    <% } %>
+    <% if (extra && extra.wo) { %>
+    <section class="card pad stack"><h2>Riwayat servis</h2>
+      <% if (!extra.wo.length) { %><div class="muted">Belum ada.</div><% } %>
+      <% extra.wo.forEach(function (w) { %><div class="kv"><span><span class="mono"><%= w.no_wo %></span> · <%= w.jenis_servis %><br><span class="small"><%= f.tanggal(w.jadwal) %> · <%= f.rupiah(w.biaya) %></span></span><%- f.status(w.status) %></div><% }) %>
+    </section>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

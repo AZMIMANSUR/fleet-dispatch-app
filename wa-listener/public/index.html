@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WA Listener · Armada</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="crumb">Armada</div><h1>WhatsApp Listener</h1></div>
+    <span class="chip" id="chip">Memuat…</span>
+  </header>
+  <div class="note warn" id="simNote" hidden>Mode simulasi: tidak tersambung ke WhatsApp sungguhan. Matikan <code>WA_SIMULASI</code> untuk produksi.</div>
+
+  <section class="card" id="qrCard" hidden>
+    <h2>Tautkan nomor WhatsApp</h2>
+    <div class="qr-wrap">
+      <img id="qr" alt="QR code WhatsApp" width="280" height="280">
+      <ol>
+        <li>Buka WhatsApp di HP nomor operasional.</li>
+        <li>Ketuk <b>⋮</b> / <b>Setelan</b> → <b>Perangkat tertaut</b> → <b>Tautkan perangkat</b>.</li>
+        <li>Arahkan kamera ke QR ini. QR berganti otomatis setiap ±20 detik.</li>
+      </ol>
+    </div>
+    <div class="sim" data-sim hidden><button class="btn" id="simScan">Simulasi: scan QR</button></div>
+  </section>
+
+  <section class="card" id="okCard" hidden>
+    <h2>Tersambung</h2>
+    <div class="kv"><span>Nomor</span><b class="mono" id="nomor">—</b></div>
+    <div class="kv"><span>Sejak</span><span id="sejak">—</span></div>
+    <div class="kv"><span>Pesan terkirim</span><span id="sTerkirim">0</span></div>
+    <div class="kv"><span>Gagal kirim</span><span id="sGagal">0</span></div>
+    <div class="kv"><span>Pesan masuk</span><span id="sMasuk">0</span></div>
+    <form id="uji" class="row">
+      <input name="to" placeholder="Nomor tujuan, mis. 0812xxxx" required inputmode="tel">
+      <input name="message" placeholder="Pesan uji (opsional)">
+      <button class="btn">Kirim pesan uji</button>
+    </form>
+    <div class="msg" id="ujiMsg"></div>
+    <div class="row end"><button class="btn danger" id="logout">Keluar / ganti nomor</button></div>
+  </section>
+
+  <section class="card" id="downCard" hidden>
+    <h2>Terputus</h2>
+    <p id="downErr" class="muted"></p>
+    <p class="muted">Listener menyambung ulang otomatis. Bila perangkat dikeluarkan dari HP, QR baru akan muncul.</p>
+  </section>
+
+  <section class="card">
+    <h2>Webhook ke Armada</h2>
+    <div class="kv"><span>Alamat</span><span class="mono" id="wUrl">—</span></div>
+    <div class="kv"><span>Diteruskan</span><span id="wOk">0</span></div>
+    <div class="kv"><span>Antrean</span><span id="wQ">0</span></div>
+    <div class="kv"><span>Gagal</span><span id="wGagal">0</span></div>
+    <div class="note bad" id="wErr" hidden></div>
+  </section>
+
+  <section class="card sim" data-sim hidden>
+    <h2>Alat simulasi</h2>
+    <form id="simIn" class="row">
+      <input name="dari" placeholder="Dari nomor pengemudi" required>
+      <input name="teks" value="SIAP">
+      <button class="btn">Simulasi balasan masuk</button>
+    </form>
+    <div id="simSent"></div>
+  </section>
+
+  <section class="card">
+    <h2>Aktivitas terakhir</h2>
+    <ul class="log" id="log"><li class="muted">Belum ada aktivitas.</li></ul>
+  </section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title %> · Armada</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/app.css?v=<%= assetVer %>">
+<script src="/static/js/app.js?v=<%= assetVer %>" defer></script>
+</head>
+<body>
+<div class="auth">
+<aside>
+  <div style="display:flex;align-items:center;gap:12px;font-weight:700;font-size:22px">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5CC59F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Armada</div>
+  <div style="display:flex;flex-direction:column;gap:16px;max-width:420px">
+    <h1 style="font-size:34px;line-height:1.2">Fleet &amp; Dispatch Management</h1>
+    <p style="margin:0;font-size:16px;line-height:1.6">Back office untuk order, perencanaan, dispatch, monitoring, dan penagihan. Akses dibatasi sesuai peran dan lingkup branch atau pool Anda.</p>
+    <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px">
+      <li>Verifikasi dua langkah untuk semua pengguna back office</li>
+      <li>Akun terkunci sementara setelah beberapa kali salah kata sandi</li>
+      <li>Sesi berakhir otomatis bila tidak ada aktivitas</li>
+    </ul>
+  </div>
+  <div class="small" style="color:#8C9A93">Pengemudi masuk lewat aplikasi pengemudi dengan nomor WhatsApp, bukan di halaman ini.</div>
+</aside>
+<main><div class="box">
+<% if (flash) { %><div class="note <%= flash.type %>"><%= flash.msg %></div><% } %>

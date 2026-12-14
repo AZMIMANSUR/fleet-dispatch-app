@@ -1,0 +1,19 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb">Pengaturan</div><h1>Pengguna</h1></div>
+  <div class="inline"><% if (can('PERAN')) { %><a class="btn sec" href="/pengaturan/peran">Peran &amp; hak akses</a><% } %><% if (can('PENGGUNA','buat')) { %><a class="btn pri" href="/pengaturan/pengguna/baru">Undang pengguna</a><% } %></div></div>
+<div class="tabs">
+  <a href="/pengaturan/pengguna" class="<%= !st ? 'on' : '' %>">Semua</a>
+  <% ['aktif','terkunci','diundang','nonaktif'].forEach(function (s) { const c = counts.find(function (x) { return x.status === s; }); %><a href="?status=<%= s %>" class="<%= st === s ? 'on' : '' %>"><%= f.statusLabel(s) %> (<%= c ? c.n : 0 %>)</a><% }) %>
+</div>
+<section class="card"><div class="tw"><table>
+  <thead><tr><th>Pengguna</th><th>Peran · lingkup</th><th>2FA</th><th>Login terakhir</th><th>Status</th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (u) { %>
+    <tr class="click" data-href="/pengaturan/pengguna/<%= u.id %>"><td><a href="/pengaturan/pengguna/<%= u.id %>"><b><%= u.nama %></b></a><span class="sub"><%= u.email %></span></td>
+      <td><%= u.peran_nama %><span class="sub"><%= u.lingkup === 'semua' ? 'Semua branch' : u.lingkup === 'branch' ? 'Branch ' + u.branch_nama : 'Pool ' + u.pool_kode %></span></td>
+      <td><span class="chip <%= u.punya_mfa ? 'ok' : 'warn' %>"><%= u.punya_mfa ? 'Aktif' : 'Belum' %></span></td>
+      <td class="mono small"><%= f.waktu(u.login_terakhir) %></td><td><%- f.status(u.status) %></td></tr>
+  <% }) %>
+  </tbody>
+</table></div></section>
+<%- include('../partials/bottom') %>

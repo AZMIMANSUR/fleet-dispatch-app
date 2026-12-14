@@ -1,0 +1,74 @@
+<%- include('../partials/top') %>
+<div class="head">
+  <div><div class="crumb"><a href="/order">Order masuk</a> / <%= o.pool_kode %></div>
+    <div class="inline"><h1 class="mono"><%= o.no_order %></h1><%- f.status(o.status) %><span class="chip <%= o.tipe === 'dedicated' ? 'info' : 'mute' %>"><%= o.tipe === 'dedicated' ? 'Dedicated · ' + o.kontrak_nomor : 'Order biasa' %></span></div>
+    <div class="muted"><%= o.pelanggan %> · PO <%= o.no_po || '—' %> · muat <%= f.tglPendek(o.jadwal_muat) %> <%= f.jam(o.jadwal_muat) %></div>
+  </div>
+  <div class="inline">
+    <% if (['baru','menunggu_klarifikasi'].includes(o.status) && can('ORDER','ubah')) { %>
+      <a class="btn sec" href="/order/<%= o.id %>/ubah">Ubah</a>
+      <form class="inl" method="post" action="/order/<%= o.id %>/konfirmasi"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn pri" <%= v.ok ? '' : 'disabled' %>>Konfirmasi order</button></form>
+    <% } %>
+    <% if (o.status === 'dikonfirmasi' && can('PLANNING','buat')) { %><a class="btn pri" href="/perencanaan">Rencanakan trip</a><% } %>
+  </div>
+</div>
+<div class="row">
+  <div class="col2">
+    <section class="card">
+      <div class="ch"><h2>Drop point</h2><span class="small muted">Tarif mengikuti versi tarif aktif pada tanggal muat</span></div>
+      <div class="tw"><table>
+        <thead><tr><th>Penerima</th><th>Zona</th><th>Jendela</th><th class="r">Koli</th><th class="r">Berat</th><th class="r">Tarif drop</th><th>Trip / SA</th></tr></thead>
+        <tbody>
+        <% drops.forEach(function (d) { %>
+          <tr><td><b><%= d.nama_penerima %></b><span class="sub"><%= d.alamat %> · <%= d.pic_penerima %></span></td>
+            <td><%- d.nama_zona ? d.nama_zona + '<span class="sub">' + d.rute_kode + '</span>' : '<span class="chip warn">Di luar zona</span>' %><% if (d.lat === null) { %><span class="sub" style="color:#9B1C12">Belum ada koordinat</span><% } %></td>
+            <td class="mono nowrap"><%= f.jam(d.jendela_mulai) %>–<%= f.jam(d.jendela_selesai) %></td>
+            <td class="r mono"><%= d.koli %></td><td class="r mono"><%= f.angka(d.berat_kg) %> kg</td><td class="r mono"><%= f.rupiah(d.tarif_drop) %></td>
+            <td><% if (d.trip_id) { %><a class="mono" href="/trip/<%= d.trip_id %>"><%= d.no_trip %></a><span class="sub mono"><%= d.no_sa || 'SA belum terbit' %></span><% } else { %>—<% } %></td></tr>
+        <% }) %>
+        </tbody>
+      </table></div>
+    </section>
+    <section class="card pad stack">
+      <h2>Detail</h2>
+      <div class="grid2">
+        <div class="kv"><span>Pool</span><span><%= o.pool_kode %> · <%= o.pool_nama %></span></div>
+        <div class="kv"><span>Kontak pelanggan</span><span><%= o.kontak %></span></div>
+        <div class="kv"><span>Lokasi muat</span><span><%= o.lokasi_muat %></span></div>
+        <div class="kv"><span>Jenis barang</span><span><%= o.jenis_barang %></span></div>
+        <div class="kv"><span>Kendaraan diminta</span><span><%= o.jenis_kendaraan %></span></div>
+        <div class="kv"><span>Dibuat oleh</span><span><%= o.dibuat_oleh || 'Sistem' %> · <%= f.waktu(o.created_at) %></span></div>
+      </div>
+      <% if (o.catatan) { %><div class="note info" style="white-space:pre-line"><%= o.catatan %></div><% } %>
+    </section>
+  </div>
+  <div class="col">
+    <section class="card pad stack">
+      <h2>Validasi</h2>
+      <% v.checks.forEach(function (c) { %>
+        <div class="kv"><span><b style="color:var(--ink)"><%= c.label %></b><br><span class="small"><%= c.detail %></span></span><span class="chip <%= c.ok ? 'ok' : (c.warn ? 'warn' : 'bad') %>"><%= c.ok ? 'Lolos' : (c.warn ? 'Perlu cek' : 'Belum') %></span></div>
+      <% }) %>
+    </section>
+    <% if (['baru','menunggu_klarifikasi','dikonfirmasi'].includes(o.status) && can('ORDER','ubah')) { %>
+    <section class="card pad stack">
+      <h2>Tindakan lain</h2>
+      <% if (o.status !== 'dikonfirmasi') { %>
+      <form method="post" action="/order/<%= o.id %>/klarifikasi" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label>Catatan klarifikasi<input name="catatan" placeholder="Contoh: alamat drop 2 belum jelas"></label>
+        <button class="btn sec">Minta klarifikasi pelanggan</button>
+      </form>
+      <% } %>
+      <form method="post" action="/order/<%= o.id %>/tolak" class="stack" data-confirm="Tolak order ini?">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label>Alasan penolakan<input name="catatan"></label>
+        <button class="btn dng">Tolak order</button>
+      </form>
+      <% if (o.status === 'baru' && can('ORDER','hapus')) { %>
+      <form method="post" action="/order/<%= o.id %>/hapus" data-confirm="Hapus order ini permanen?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn dng">Hapus</button></form>
+      <% } %>
+    </section>
+    <% } %>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

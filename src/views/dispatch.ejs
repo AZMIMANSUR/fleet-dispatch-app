@@ -1,0 +1,38 @@
+<%- include('partials/top') %>
+<div class="head"><div><div class="crumb">Operasional</div><h1>Dispatch, surat jalan &amp; uang jalan</h1><div class="muted">Gate out hanya bisa dilakukan bila WhatsApp terkirim, P2H layak, SPK/SA terbit, dan uang jalan cair.</div></div></div>
+<div class="row">
+  <section class="card col2">
+    <div class="ch"><h2>Siap dispatch</h2><span class="chip mute"><%= rows.length %> trip</span></div>
+    <div class="tw"><table>
+      <thead><tr><th>Trip</th><th>Unit · pengemudi</th><% rows.length && rows[0].checks.forEach(function (c) { %><th><%= c.label %></th><% }) %></tr></thead>
+      <tbody>
+      <% if (!rows.length) { %><tr><td colspan="6" class="empty">Tidak ada trip teralokasi.</td></tr><% } %>
+      <% rows.forEach(function (r) { %>
+        <tr class="click" data-href="/trip/<%= r.trip.id %>#dispatch">
+          <td><a class="mono" href="/trip/<%= r.trip.id %>#dispatch"><b><%= r.trip.no_trip %></b></a><span class="sub"><%= f.tglPendek(r.trip.tanggal) %> · <%= r.trip.stops.length %> drop</span></td>
+          <td><%= r.trip.no_polisi %><span class="sub"><%= r.trip.pengemudi %></span></td>
+          <% r.checks.forEach(function (c) { %><td><span class="chip <%= c.ok ? 'ok' : 'warn' %>"><%= c.detail %></span></td><% }) %>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+  </section>
+  <div class="col">
+    <section class="card">
+      <div class="ch"><h2>Uang jalan menunggu</h2></div>
+      <% if (!pendingApproval.length) { %><div class="empty">Tidak ada.</div><% } %>
+      <% pendingApproval.forEach(function (u) { %>
+        <a href="/trip/<%= u.trip_id %>#uangjalan" style="display:flex;justify-content:space-between;gap:8px;padding:10px 18px;border-top:1px solid var(--line2);text-decoration:none;color:inherit">
+          <span><b class="mono"><%= u.no_trip %></b><span class="sub"><%= u.nama %> · <%= u.metode %></span></span><span class="r"><span class="mono"><%= f.rupiah(u.total_cair) %></span><br><%- f.status(u.status) %></span></a>
+      <% }) %>
+    </section>
+    <section class="card">
+      <div class="ch"><h2>Gate out hari ini</h2></div>
+      <% if (!departed.length) { %><div class="empty">Belum ada.</div><% } %>
+      <% departed.forEach(function (t) { %>
+        <a href="/trip/<%= t.id %>" style="display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid var(--line2);text-decoration:none;color:inherit"><span><b class="mono"><%= t.no_trip %></b><span class="sub"><%= t.no_polisi %> · <%= t.pengemudi %></span></span><span class="mono small"><%= f.jam(t.berangkat_at) %></span></a>
+      <% }) %>
+    </section>
+  </div>
+</div>
+<%- include('partials/bottom') %>

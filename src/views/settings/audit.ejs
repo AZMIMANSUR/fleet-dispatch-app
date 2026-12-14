@@ -1,0 +1,24 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb">Pengaturan</div><h1>Log audit</h1><div class="muted">Catatan tidak bisa diubah atau dihapus.</div></div></div>
+<div class="row">
+<section class="card col2" style="padding-top:14px">
+  <form class="filters" method="get">
+    <label>Aksi<select name="aksi"><option value="">Semua</option><% aksiList.forEach(function (a) { %><option <%= aksi === a.aksi ? 'selected' : '' %>><%= a.aksi %></option><% }) %></select></label>
+    <label>Cari<input name="q" value="<%= q || '' %>" placeholder="Nama, keterangan, entitas"></label>
+    <button class="btn sec">Terapkan</button>
+  </form>
+  <div class="tw"><table>
+    <thead><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Modul</th><th>Keterangan</th><th>IP</th></tr></thead>
+    <tbody>
+    <% rows.forEach(function (l) { %>
+      <tr><td class="mono small nowrap"><%= f.waktu(l.waktu) %></td><td><%= l.aktor || l.aktor_jenis %></td><td><span class="chip mute"><%= l.aksi %></span></td><td><%= l.modul || '—' %></td>
+        <td class="small"><%= l.keterangan || '' %><span class="sub"><%= l.entitas ? l.entitas + (l.entitas_id ? ' #' + l.entitas_id : '') : '' %></span></td><td class="mono small"><%= l.ip || '' %></td></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<section class="card col"><div class="ch"><h2>Percobaan masuk gagal</h2></div>
+  <% gagal.forEach(function (g) { %><div style="padding:8px 18px;border-top:1px solid var(--line2)"><b><%= g.identitas %></b><span class="sub"><%= (g.alasan || '').replace(/_/g, ' ') %> · <span class="mono"><%= g.ip %></span> · <%= f.waktu(g.waktu) %></span></div><% }) %>
+</section>
+</div>
+<%- include('../partials/bottom') %>

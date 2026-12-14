@@ -1,0 +1,43 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb">Billing</div><h1>Rekonsiliasi tagihan</h1><div class="muted">Tagihan disusun dari SA bertanda tangan, dicocokkan dengan pelanggan, lalu diterbitkan sebagai invoice.</div></div></div>
+<%- include('_tabs') %>
+<div class="row">
+  <section class="card col2">
+    <div class="ch"><h2>SA siap ditagih per pelanggan</h2></div>
+    <div class="tw"><table>
+      <thead><tr><th>Pelanggan</th><th class="r">SA</th><th class="r">Fisik kembali</th><th>Periode SA</th><th class="r">Nilai</th><th></th></tr></thead>
+      <tbody>
+      <% if (!ready.length) { %><tr><td colspan="6" class="empty">Tidak ada SA yang menunggu ditagih.</td></tr><% } %>
+      <% ready.forEach(function (c) { %>
+        <tr><td><b><%= c.nama %></b><span class="sub">Siklus <%= c.siklus_tagih %></span></td><td class="r mono"><%= c.n %></td><td class="r mono"><%= c.fisik %></td>
+          <td class="nowrap small"><%= f.tanggal(c.dari) %> – <%= f.tanggal(c.sampai) %></td><td class="r mono"><%= f.rupiah(c.nilai) %></td>
+          <td><% if (can('REKONSILIASI','buat')) { %>
+            <form method="post" action="/billing/rekonsiliasi" class="inline">
+              <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="pelanggan_id" value="<%= c.id %>">
+              <input type="date" name="dari" value="<%= c.dari %>" style="width:140px;min-height:32px"><input type="date" name="sampai" value="<%= c.sampai %>" style="width:140px;min-height:32px">
+              <label class="cb small"><input type="checkbox" name="fisik" value="1"> hanya SA fisik kembali</label>
+              <button class="btn pri sm">Buat rekonsiliasi</button>
+            </form><% } %></td></tr>
+      <% }) %>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+<section class="card">
+  <div class="ch"><h2>Daftar rekonsiliasi</h2>
+    <div class="tabs"><a href="/billing" class="<%= !st ? 'on' : '' %>">Semua</a><% STAGES.forEach(function (s) { %><a href="/billing?status=<%= s %>" class="<%= st === s ? 'on' : '' %>"><%= f.statusLabel(s) %></a><% }) %></div>
+  </div>
+  <div class="tw"><table>
+    <thead><tr><th>No.</th><th>Pelanggan</th><th>Periode</th><th class="r">SA</th><th class="r">Sanggahan</th><th class="r">Nilai</th><th>Batas respons</th><th>Tahap</th><th>Invoice</th></tr></thead>
+    <tbody>
+    <% if (!list.length) { %><tr><td colspan="9" class="empty">Belum ada rekonsiliasi.</td></tr><% } %>
+    <% list.forEach(function (r) { %>
+      <tr class="click" data-href="/billing/<%= r.id %>"><td><a class="mono" href="/billing/<%= r.id %>"><b><%= r.no_rek %></b></a></td><td><%= r.pelanggan %></td>
+        <td class="nowrap small"><%= f.tanggal(r.periode_mulai) %> – <%= f.tanggal(r.periode_akhir) %></td><td class="r mono"><%= r.items %></td>
+        <td class="r"><%- r.sanggah ? '<span class="chip bad">' + r.sanggah + '</span>' : '<span class="mono">0</span>' %></td><td class="r mono"><%= f.rupiah(r.total_nilai) %></td>
+        <td class="nowrap"><%= f.tanggal(r.batas_respons) %></td><td><%- f.status(r.status) %></td><td class="mono"><%= r.no_invoice || '—' %></td></tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+</section>
+<%- include('../partials/bottom') %>

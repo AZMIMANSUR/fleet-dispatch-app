@@ -1,0 +1,14 @@
+<% /* daftar file bukti: files, tripId, hapus (bool), csrf */ if (files && files.length) { %>
+<ul class="bukti-list">
+  <% files.forEach(function (b) { const url = '/trip/' + tripId + '/bukti/' + b.id; const img = b.mime.indexOf('image/') === 0;
+       const lb = 'data-lightbox data-kind="' + (img ? 'img' : 'pdf') + '" data-title="' + b.nama_file.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') + '"'; %>
+  <li>
+    <a href="<%= url %>" target="_blank" rel="noopener" class="bukti-thumb" title="<%= img ? 'Lihat ' : 'Buka ' %><%= b.nama_file %>" <%- lb %>>
+      <% if (b.mime.indexOf('image/') === 0) { %><img src="<%= url %>" alt="" loading="lazy"><% } else { %><span>PDF</span><% } %>
+    </a>
+    <span class="bukti-meta"><a href="<%= url %>" target="_blank" rel="noopener" <%- lb %>><%= b.nama_file %></a><span class="sub"><%= Math.max(1, Math.round(b.ukuran / 1024)) %> KB · <%= f.waktu(b.diunggah_at) %></span></span>
+    <% if (hapus) { %><button class="linkbtn" formaction="<%= url %>/hapus" formenctype="application/x-www-form-urlencoded" formnovalidate data-confirm="Hapus bukti <%= b.nama_file %>?">Hapus</button><% } %>
+  </li>
+  <% }) %>
+</ul>
+<% } %>

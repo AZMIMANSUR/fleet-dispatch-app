@@ -1,0 +1,20 @@
+{
+  "name": "armada-wa-listener",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Penghubung WhatsApp (scan QR) untuk Armada: kirim pesan, teruskan balasan & status baca ke webhook Armada",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "baileys": "^7.0.0-rc14",
+    "express": "^4.21.2",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

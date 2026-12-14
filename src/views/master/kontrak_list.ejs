@@ -1,0 +1,16 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb">Data master</div><h1>Kontrak dedicated</h1><div class="muted">Rute dan jadwal tetap; order dibuat otomatis H-1 pukul 10:00 dan ditagih per rit dan per drop.</div></div>
+  <% if (can('KONTRAK','buat')) { %><a class="btn pri" href="/master/kontrak/baru">Kontrak baru</a><% } %></div>
+<section class="card"><div class="tw"><table>
+  <thead><tr><th>Kontrak</th><th>Pelanggan</th><th>Rute</th><th>Jadwal</th><th>Unit · pengemudi</th><th class="r">Tarif rit</th><th>Berlaku</th><th>Status</th></tr></thead>
+  <tbody>
+  <% if (!rows.length) { %><tr><td colspan="8" class="empty">Belum ada kontrak.</td></tr><% } %>
+  <% rows.forEach(function (k) { %>
+    <tr class="click" data-href="/master/kontrak/<%= k.id %>"><td><a class="mono" href="/master/kontrak/<%= k.id %>"><b><%= k.nomor %></b></a><span class="sub"><%= k.pool_kode %></span></td><td><%= k.pelanggan %></td><td class="mono"><%= k.rute_kode %></td>
+      <td class="small"><%= (k.hari || '').split(',').filter(Boolean).map(function (x) { return HARI[x].slice(0, 3); }).join(', ') || '—' %></td>
+      <td><%= k.no_polisi || '—' %><span class="sub"><%= k.pengemudi || '' %></span></td><td class="r mono"><%= f.rupiah(k.tarif_rit) %></td>
+      <td class="nowrap small"><%= f.tanggal(k.periode_mulai) %> – <%= f.tanggal(k.periode_akhir) %></td><td><%- f.status(k.status) %></td></tr>
+  <% }) %>
+  </tbody>
+</table></div></section>
+<%- include('../partials/bottom') %>

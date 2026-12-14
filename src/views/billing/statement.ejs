@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title><%= title %></title><link rel="stylesheet" href="/static/css/app.css?v=<%= assetVer %>"><script src="/static/js/app.js?v=<%= assetVer %>" defer></script>
+<style>body{background:#fff;padding:24px}.doc{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:16px}</style></head>
+<body><div class="doc">
+  <div class="inline" style="justify-content:space-between"><h1>Statement tagihan</h1><span class="mono"><%= r.no_rek %></span></div>
+  <div class="grid2">
+    <div class="kv"><span>Pelanggan</span><span><%= r.pelanggan %></span></div>
+    <div class="kv"><span>Periode</span><span><%= f.tanggal(r.periode_mulai) %> – <%= f.tanggal(r.periode_akhir) %></span></div>
+    <div class="kv"><span>Mohon konfirmasi paling lambat</span><span><%= f.tanggal(r.batas_respons) %></span></div>
+    <div class="kv"><span>Jumlah SA</span><span><%= items.length %></span></div>
+  </div>
+  <table>
+    <thead><tr><th>No. SA</th><th>Tanggal</th><th>Penerima</th><th>PO</th><th class="r">Koli kirim/terima</th><th class="r">Nilai</th><th>Setuju / sanggah</th></tr></thead>
+    <tbody>
+    <% let total = 0; items.forEach(function (i) { const v = Number(i.nilai) + Number(i.koreksi || 0); total += v; %>
+      <tr><td class="mono"><%= i.no_sa %></td><td><%= f.tanggal(i.tanggal) %></td><td><%= i.nama_penerima %></td><td class="mono"><%= i.no_po || '—' %></td><td class="r mono"><%= i.koli_kirim %>/<%= i.koli_terima %></td><td class="r mono"><%= f.rupiah(v) %></td><td></td></tr>
+    <% }) %>
+      <tr><td colspan="5"><b>Total sebelum PPN</b></td><td class="r mono"><b><%= f.rupiah(total) %></b></td><td></td></tr>
+    </tbody>
+  </table>
+  <button class="btn pri noprint" type="button" data-print>Cetak</button>
+</div></body></html>

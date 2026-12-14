@@ -1,0 +1,82 @@
+<%- include('../partials/top') %>
+<div class="head"><div><div class="crumb"><a href="/master/kontrak">Kontrak dedicated</a></div><h1><%= title %></h1></div></div>
+<form method="post" action="/master/kontrak<%= k.id ? '/' + k.id : '' %>" class="stack" style="gap:18px">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <section class="card pad stack">
+    <div class="grid3">
+      <label>Nomor kontrak<input name="nomor" value="<%= k.nomor || '' %>" required></label>
+      <label>Pelanggan<select name="pelanggan_id" required><% pelanggan.forEach(function (c) { %><option value="<%= c.id %>" <%= k.pelanggan_id === c.id ? 'selected' : '' %>><%= c.nama %></option><% }) %></select></label>
+      <label>Pool<select name="pool_id"><% poolOptions.forEach(function (p) { %><option value="<%= p.id %>" <%= Number(k.pool_id) === p.id ? 'selected' : '' %>><%= p.kode %></option><% }) %></select></label>
+      <label>Rute<select name="rute_id" required><% rute.forEach(function (r) { %><option value="<%= r.id %>" <%= k.rute_id === r.id ? 'selected' : '' %>><%= r.kode %></option><% }) %></select></label>
+      <label>Unit tetap<select name="unit_id"><option value="">—</option><% units.forEach(function (u) { %><option value="<%= u.id %>" <%= k.unit_id === u.id ? 'selected' : '' %>><%= u.no_polisi %> · <%= u.jenis %></option><% }) %></select></label>
+      <label>Pengemudi tetap<select name="pengemudi_id"><option value="">—</option><% drivers.forEach(function (d) { %><option value="<%= d.id %>" <%= k.pengemudi_id === d.id ? 'selected' : '' %>><%= d.nama %></option><% }) %></select></label>
+      <label>Periode mulai<input type="date" name="periode_mulai" value="<%= k.periode_mulai || '' %>" required></label>
+      <label>Periode akhir<input type="date" name="periode_akhir" value="<%= k.periode_akhir || '' %>" required></label>
+      <label>SLA on-time (%)<input name="sla_ontime" value="<%= k.sla_ontime %>"></label>
+      <label>Tarif per rit<input name="tarif_rit" value="<%= k.tarif_rit || '' %>" inputmode="numeric" required></label>
+      <label>Tarif per drop<input name="tarif_drop" value="<%= k.tarif_drop || '' %>" inputmode="numeric" required></label>
+      <label>Tarif drop tambahan<input name="tarif_drop_tambahan" value="<%= k.tarif_drop_tambahan || '' %>" inputmode="numeric"></label>
+      <label>Minimum drop per rit<input name="min_drop_per_rit" value="<%= k.min_drop_per_rit %>" inputmode="numeric"></label>
+    </div>
+  </section>
+  <section class="card pad stack">
+    <div class="inline" style="justify-content:space-between"><h2>Jadwal mingguan</h2><span class="hint">Centang hari kirim; order dibuat otomatis H-1 pukul 10:00.</span></div>
+    <div class="tw"><table class="jadwal">
+      <thead><tr><th>Hari kirim</th><th>Jam muat</th><th>Jumlah rit</th></tr></thead>
+      <tbody>
+      <% for (let hr = 1; hr <= 7; hr++) { const j = jadwal.find(function (x) { return x.hari === hr; }); %>
+        <tr>
+          <td><label class="cb"><input type="checkbox" name="hari" value="<%= hr %>" <%= j ? 'checked' : '' %>> <b><%= HARI[hr] %></b></label></td>
+          <td><input type="time" name="jam_<%= hr %>" value="<%= j ? f.jam(j.jam_muat) : '06:00' %>" aria-label="Jam muat <%= HARI[hr] %>"></td>
+          <td><input type="number" min="1" max="10" name="rit_<%= hr %>" value="<%= j ? j.jumlah_rit : 1 %>" aria-label="Jumlah rit <%= HARI[hr] %>"></td>
+        </tr>
+      <% } %>
+      </tbody>
+    </table></div>
+  </section>
+  <section class="card pad stack" id="drop">
+    <div class="inline" style="justify-content:space-between"><h2>Drop point standar</h2><span class="hint">Penerima tetap di setiap rit, berurutan sesuai urutan kirim. Zona dan tarif drop terisi otomatis dari lokasi.</span></div>
+    <div class="kd-list-form" data-kd-body>
+    <% drops.forEach(function (d, i) { const NO = i + 1; %>
+        <div class="kd-row">
+          <div class="kd-head">
+            <span class="kd-no mono"><%= NO %></span>
+            <label class="kd-name">Penerima<input name="kd_nama" value="<%= d.nama_penerima || '' %>" placeholder="Nama toko / gudang"></label>
+            <span class="kd-act"><button type="button" class="btn sec sm" data-kd-move="-1" aria-label="Naikkan urutan">↑</button><button type="button" class="btn sec sm" data-kd-move="1" aria-label="Turunkan urutan">↓</button><button type="button" class="btn sec sm kd-del" data-kd-del>Hapus</button></span>
+          </div>
+          <div class="kd-grid">
+            <label class="span2">Alamat<input name="kd_alamat" value="<%= d.alamat || '' %>" placeholder="Alamat lengkap"></label>
+            <label>Lokasi<input name="kd_lokasi" value="<%= d.lat != null ? Number(d.lat) + ',' + Number(d.lng) : '' %>" placeholder="-6.24,107.01 atau link Google Maps"></label>
+            <label>PIC &amp; telepon<input name="kd_pic" value="<%= d.pic_penerima || '' %>" placeholder="Nama · telepon"></label>
+            <label>Jendela mulai<input type="time" name="kd_mulai" value="<%= d.jendela_mulai ? f.jam(d.jendela_mulai) : '07:00' %>"></label>
+            <label>Jendela selesai<input type="time" name="kd_selesai" value="<%= d.jendela_selesai ? f.jam(d.jendela_selesai) : '11:00' %>"></label>
+            <label>Koli<input name="kd_koli" inputmode="numeric" value="<%= d.koli || '' %>"></label>
+            <label>Berat kg<input name="kd_berat" inputmode="decimal" value="<%= d.berat_kg ? Number(d.berat_kg) : '' %>"></label>
+          </div>
+        </div>
+    <% }) %>
+    </div>
+    <template id="kd-template"><% (function () { const d = {}; const NO = ''; %><div class="kd-row">
+          <div class="kd-head">
+            <span class="kd-no mono"><%= NO %></span>
+            <label class="kd-name">Penerima<input name="kd_nama" value="<%= d.nama_penerima || '' %>" placeholder="Nama toko / gudang"></label>
+            <span class="kd-act"><button type="button" class="btn sec sm" data-kd-move="-1" aria-label="Naikkan urutan">↑</button><button type="button" class="btn sec sm" data-kd-move="1" aria-label="Turunkan urutan">↓</button><button type="button" class="btn sec sm kd-del" data-kd-del>Hapus</button></span>
+          </div>
+          <div class="kd-grid">
+            <label class="span2">Alamat<input name="kd_alamat" value="<%= d.alamat || '' %>" placeholder="Alamat lengkap"></label>
+            <label>Lokasi<input name="kd_lokasi" value="<%= d.lat != null ? Number(d.lat) + ',' + Number(d.lng) : '' %>" placeholder="-6.24,107.01 atau link Google Maps"></label>
+            <label>PIC &amp; telepon<input name="kd_pic" value="<%= d.pic_penerima || '' %>" placeholder="Nama · telepon"></label>
+            <label>Jendela mulai<input type="time" name="kd_mulai" value="<%= d.jendela_mulai ? f.jam(d.jendela_mulai) : '07:00' %>"></label>
+            <label>Jendela selesai<input type="time" name="kd_selesai" value="<%= d.jendela_selesai ? f.jam(d.jendela_selesai) : '11:00' %>"></label>
+            <label>Koli<input name="kd_koli" inputmode="numeric" value="<%= d.koli || '' %>"></label>
+            <label>Berat kg<input name="kd_berat" inputmode="decimal" value="<%= d.berat_kg ? Number(d.berat_kg) : '' %>"></label>
+          </div>
+        </div><% })() %></template>
+    <div class="kd-foot">
+      <button type="button" class="btn sec sm" data-kd-add>+ Tambah drop point</button>
+      <span class="small muted" data-kd-empty <%= drops.length ? 'hidden' : '' %>>Belum ada drop point. Kontrak tidak bisa diaktifkan tanpa drop point standar.</span>
+    </div>
+  </section>
+  <div class="inline"><button class="btn pri">Simpan kontrak</button><a class="btn sec" href="/master/kontrak<%= k.id ? '/' + k.id : '' %>">Batal</a></div>
+</form>
+<%- include('../partials/bottom') %>

@@ -1,0 +1,54 @@
+<%- include('../partials/top') %>
+<% const isNew = !u.id; const hidden = '<input type="hidden" name="_csrf" value="' + csrf + '">'; %>
+<div class="head"><div><div class="crumb"><a href="/pengaturan/pengguna">Pengguna</a></div>
+  <div class="inline"><h1><%= isNew ? 'Undang pengguna' : u.nama %></h1><%- isNew ? '' : f.status(u.status) %></div>
+  <% if (!isNew) { %><div class="muted"><%= u.email %> · login terakhir <%= f.waktu(u.login_terakhir) %></div><% } %></div></div>
+<% if (detail && detail.link) { %>
+  <div class="note warn" style="flex-direction:column">Tautan <%= detail.link.jenis %> — salin dan kirim ke pengguna lewat kanal resmi. Tautan hanya ditampilkan sekali.
+    <input readonly value="<%= detail.link.url %>" class="mono" style="margin-top:6px"></div>
+<% } %>
+<div class="row">
+  <form class="card pad stack col2" method="post" action="/pengaturan/pengguna<%= isNew ? '' : '/' + u.id %>">
+    <%- hidden %>
+    <div class="grid2">
+      <label>Nama<input name="nama" value="<%= u.nama || '' %>" required></label>
+      <label>Email kantor<input type="email" name="email" value="<%= u.email || '' %>" required></label>
+      <label>Nomor WhatsApp (2FA)<input name="no_whatsapp" value="<%= u.no_whatsapp || '' %>" placeholder="08xxxxxxxxxx" <%= isNew ? 'required' : '' %>></label>
+      <label>Peran<select name="peran_id"><% peran.forEach(function (p) { %><option value="<%= p.id %>" <%= u.peran_id === p.id ? 'selected' : '' %>><%= p.nama %></option><% }) %></select></label>
+      <label>Lingkup data<select name="lingkup">
+        <% if (user.lingkup === 'semua') { %><option value="semua" <%= u.lingkup === 'semua' ? 'selected' : '' %>>Semua branch</option><% } %>
+        <option value="branch" <%= u.lingkup === 'branch' ? 'selected' : '' %>>Satu branch</option><option value="pool" <%= u.lingkup === 'pool' ? 'selected' : '' %>>Satu pool</option></select></label>
+      <label>Branch <span class="hint">(lingkup branch)</span><select name="branch_id"><option value="">—</option><% branches.forEach(function (b) { %><option value="<%= b.id %>" <%= u.branch_id === b.id ? 'selected' : '' %>><%= b.nama %></option><% }) %></select></label>
+      <label>Pool <span class="hint">(lingkup pool)</span><select name="pool_id"><option value="">—</option><% pools.forEach(function (p) { %><option value="<%= p.id %>" <%= u.pool_id === p.id ? 'selected' : '' %>><%= p.kode %> · <%= p.nama %></option><% }) %></select></label>
+    </div>
+    <div class="hint">Lingkup membatasi data yang terlihat: semua, satu branch beserta pool-nya, atau satu pool saja. Perubahan peran atau lingkup mengeluarkan sesi pengguna.</div>
+    <% if (isNew ? can('PENGGUNA','buat') : can('PENGGUNA','ubah')) { %><div><button class="btn pri"><%= isNew ? 'Undang & buat tautan aktivasi' : 'Simpan' %></button></div><% } %>
+  </form>
+  <% if (!isNew) { %>
+  <div class="col">
+    <section class="card pad stack"><h2>Keamanan akun</h2>
+      <% detail.mfa.forEach(function (m) { %><div class="kv"><span><%= m.jenis === 'totp' ? 'Authenticator' : 'WhatsApp ' + m.tujuan %></span><span><%= m.utama ? 'Utama' : 'Cadangan' %></span></div><% }) %>
+      <div class="kv"><span>Kata sandi diganti</span><span><%= f.tanggal(u.password_diganti) %></span></div>
+      <div class="kv"><span>Gagal login berturut</span><span class="mono"><%= u.gagal_login %></span></div>
+      <div class="kv"><span>Sesi aktif</span><span class="mono"><%= detail.sesi.length %></span></div>
+      <% if (can('PENGGUNA','ubah')) { %>
+      <form method="post" action="/pengaturan/pengguna/<%= u.id %>/aksi" class="inline"><%- hidden %>
+        <% if (u.status === 'terkunci') { %><button class="btn pri sm" name="aksi" value="buka_kunci">Buka kunci</button><% } %>
+        <% if (u.status === 'diundang') { %><button class="btn sec sm" name="aksi" value="kirim_ulang_undangan">Buat ulang tautan undangan</button><% } else { %><button class="btn sec sm" name="aksi" value="reset_password">Tautan reset kata sandi</button><% } %>
+        <button class="btn sec sm" name="aksi" value="reset_2fa">Reset 2FA</button>
+        <button class="btn sec sm" name="aksi" value="cabut_sesi">Keluarkan dari semua sesi</button>
+        <% if (u.status === 'nonaktif') { %><button class="btn sec sm" name="aksi" value="aktifkan">Aktifkan</button><% } else { %><button class="btn dng sm" name="aksi" value="nonaktifkan" data-confirm="Nonaktifkan pengguna ini?">Nonaktifkan</button><% } %>
+      </form>
+      <% } %>
+    </section>
+    <section class="card pad stack"><h2>Log audit</h2>
+      <% if (!detail.log.length) { %><div class="muted">Belum ada.</div><% } %>
+      <% detail.log.forEach(function (l) { %><div class="kv"><span><b><%= l.aksi.replace(/_/g, ' ') %></b> <%= l.modul ? '· ' + l.modul : '' %><br><span class="small"><%= l.keterangan || l.entitas %></span></span><span class="mono small nowrap"><%= f.waktu(l.waktu) %></span></div><% }) %>
+    </section>
+    <section class="card pad stack"><h2>Percobaan masuk</h2>
+      <% detail.attempts.forEach(function (a) { %><div class="kv"><span><%= a.berhasil ? 'Berhasil' : 'Gagal · ' + (a.alasan || '').replace(/_/g, ' ') %><br><span class="small mono"><%= a.ip %></span></span><span class="mono small"><%= f.waktu(a.waktu) %></span></div><% }) %>
+    </section>
+  </div>
+  <% } %>
+</div>
+<%- include('../partials/bottom') %>

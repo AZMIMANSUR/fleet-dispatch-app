@@ -1,0 +1,15 @@
+<%- include('partials/top') %>
+<div class="head">
+  <div><div class="crumb">Operasional</div><h1>Monitoring perjalanan</h1>
+    <div class="muted">Trip yang perlu tindakan selalu di atas. Klik baris untuk detail drop, kontak pengemudi, dan catat exception.</div></div>
+  <div class="mon-refresh" id="monRefresh" data-interval="60">
+    <span class="dot-live" aria-hidden="true"></span>
+    <span>Diperbarui <b class="mono" data-updated><%= f.jam(now) %></b></span>
+    <button type="button" class="btn sec sm" data-refresh-now>Muat ulang</button>
+    <button type="button" class="btn sec sm" data-refresh-toggle aria-pressed="false">Jeda otomatis</button>
+  </div>
+</div>
+<div id="board" data-filter="<%= filter %>"><%- include('monitoring_board') %></div>
+<dialog class="drawer" id="tripDrawer" aria-label="Detail trip"><div class="drawer-body"></div></dialog>
+<div class="toast" id="monToast" role="status" hidden></div>
+<%- include('partials/bottom') %>

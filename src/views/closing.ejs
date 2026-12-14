@@ -1,0 +1,24 @@
+<%- include('partials/top') %>
+<div class="head"><div><div class="crumb">Operasional</div><h1>Tutup trip</h1><div class="muted">Cek POD, pertanggungjawaban uang jalan, lalu tutup trip. SA dari trip yang ditutup masuk ke rekonsiliasi tagihan.</div></div></div>
+<% function table(rows, empty) { %>
+  <div class="tw"><table>
+    <thead><tr><th>Trip</th><th>Unit · pengemudi</th><th class="r">POD</th><th class="r">Berita acara</th><th class="r">Uang jalan</th><th class="r">Aktual</th><th class="r">Selisih</th><th class="r">Km</th><th>Status</th></tr></thead>
+    <tbody>
+    <% if (!rows.length) { %><tr><td colspan="9" class="empty"><%= empty %></td></tr><% } %>
+    <% rows.forEach(function (t) { %>
+      <tr class="click" data-href="/trip/<%= t.id %>#tutup">
+        <td><a class="mono" href="/trip/<%= t.id %>#tutup"><b><%= t.no_trip %></b></a><span class="sub"><%= f.tglPendek(t.tanggal) %></span></td>
+        <td><%= t.no_polisi %><span class="sub"><%= t.pengemudi %></span></td>
+        <td class="r"><span class="chip <%= t.pod === t.total ? 'ok' : 'warn' %>"><%= t.pod %>/<%= t.total %></span></td>
+        <td class="r mono"><%= t.ba %></td>
+        <td class="r mono"><%= f.rupiah(t.total_cair) %></td><td class="r mono"><%= f.rupiah(t.total_aktual) %></td><td class="r"><% if (t.selisih === null) { %>—<% } else if (Number(t.selisih) === 0) { %><span class="mono">Rp 0</span><% } else { %><span class="mono"><%= f.rupiah(Math.abs(t.selisih)) %></span><span class="sub"><%= Number(t.selisih) > 0 ? 'dikembalikan pengemudi' : 'diganti ke pengemudi' %> · <%= t.selisih_selesai_at ? 'selesai' : 'belum' %></span><% } %></td>
+        <td class="r mono"><%= f.angka(t.km_aktual) %></td>
+        <td><%- f.status(t.status) %><span class="sub"><%= t.uj_status ? 'UJ ' + f.statusLabel(t.uj_status).toLowerCase() : '' %></span></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+<% } %>
+<section class="card"><div class="ch"><h2>Menunggu ditutup</h2><span class="chip warn"><%= open.length %></span></div><% table(open, 'Tidak ada trip yang menunggu ditutup.') %></section>
+<section class="card"><div class="ch"><h2>Ditutup 7 hari terakhir</h2></div><% table(closed, 'Belum ada.') %></section>
+<%- include('partials/bottom') %>
